@@ -17,7 +17,9 @@ jobs:
       - name: Scarica catalogo dalla Release
         run: |
           mkdir -p assets
-          curl -fL -o assets/catalog.db.gz "https://github.com/${{ github.repository }}/releases/download/catalogo-v1/catalog.db.gz"
+          curl -fL --retry 3 -o /tmp/catalog-grezzo.db.gz "https://github.com/${{ github.repository }}/releases/download/catalogo-v1/catalog.db.gz"
+      - name: Pulisci catalogo
+        run: python3 tools/pulisci_catalogo.py /tmp/catalog-grezzo.db.gz assets/catalog.db.gz
       - name: Ripristina chiave di firma
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
