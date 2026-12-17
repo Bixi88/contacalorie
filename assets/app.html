@@ -274,5 +274,21 @@ function renderCalendar(){
    font-weight:${today||has?"800":"400"};border-radius:50%;width:42px;height:42px;margin:auto;cursor:pointer;font-size:15px">${d}</button>`;}
  document.getElementById("calGrid").innerHTML=html;}
 function pickDay(ds){date=new Date(ds+"T12:00");closeSheet("calSheet");loadDiary()}
+
+// Swipe destro = indietro, da qualsiasi schermata fino alla home
+let touchX=null,touchY=null;
+document.addEventListener("touchstart",e=>{touchX=e.touches[0].clientX;touchY=e.touches[0].clientY},{passive:true});
+document.addEventListener("touchend",e=>{
+ if(touchX===null)return;
+ const dx=e.changedTouches[0].clientX-touchX, dy=e.changedTouches[0].clientY-touchY;
+ touchX=touchY=null;
+ if(dx>70&&Math.abs(dx)>Math.abs(dy)*1.5)goBack();
+},{passive:true});
+function goBack(){
+ const order=["portionSheet","editorSheet","calSheet","searchSheet"];
+ for(const id of order){const el=document.getElementById(id);
+  if(el&&el.classList.contains("open")){closeSheet(id);return}}
+ if(document.getElementById("tab-diary").classList.contains("hidden"))tab("diary");
+}
 loadDiary();
 </script></body></html>
