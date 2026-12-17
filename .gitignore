@@ -1,0 +1,5 @@
+*.apk
+*.keystore
+assets/catalog.db.gz
+build/
+*.idsig
