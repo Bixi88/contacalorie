@@ -18,6 +18,7 @@ import java.util.zip.GZIPInputStream;
 
 public class MainActivity extends Activity {
     SQLiteDatabase catalog, diary;
+    WebView webView;
 
     static final Map<String,String[]> SYN = new HashMap<>();
     static {
@@ -68,7 +69,8 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF1D7A3A);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         try { openDbs(); } catch (Exception e) { throw new RuntimeException(e); }
-        WebView w = new WebView(this);
+        WebView w = new WebView(this); webView = w;
+        w.setWebChromeClient(new android.webkit.WebChromeClient());
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         w.addJavascriptInterface(new Bridge(), "Bridge");
@@ -76,12 +78,15 @@ public class MainActivity extends Activity {
         w.loadUrl("file:///android_asset/app.html");
     }
 
+    @Override public void onBackPressed() {
+        webView.evaluateJavascript("goBack()", v -> { if (!"true".equals(v)) finish(); });
+    }
     void openDbs() throws Exception {
         File cat = new File(getFilesDir(), "catalog.db");
         File ver = new File(getFilesDir(), "catalog.version");
         String curVer = "";
         if (ver.exists()) curVer = new String(java.nio.file.Files.readAllBytes(ver.toPath())).trim();
-        if (!cat.exists() || cat.length() < 1000000 || !"2".equals(curVer)) {
+        if (!cat.exists() || cat.length() < 1000000 || !"3".equals(curVer)) {
             File tmp = new File(getFilesDir(), "catalog_new.db");
             InputStream in = new GZIPInputStream(getAssets().open("catalog.db.gz"));
             OutputStream out = new FileOutputStream(tmp);
@@ -92,14 +97,14 @@ public class MainActivity extends Activity {
                 try {
                     SQLiteDatabase nd = SQLiteDatabase.openDatabase(tmp.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
                     nd.execSQL("ATTACH DATABASE '" + cat.getPath() + "' AS old");
-                    nd.execSQL("INSERT INTO foods SELECT * FROM old.foods WHERE source='personal' AND source_id NOT IN (SELECT source_id FROM foods WHERE source='personal')");
+                    nd.execSQL("INSERT INTO foods(source,source_id,barcode,name,brand,generic_name,category,countries,serving_g,kcal_100g,protein_100g,carbs_100g,fat_100g,sugars_100g,fiber_100g,salt_100g,quality,popularity,search_text,norm_name,norm_brand) SELECT source,source_id,barcode,name,brand,generic_name,category,countries,serving_g,kcal_100g,protein_100g,carbs_100g,fat_100g,sugars_100g,fiber_100g,salt_100g,quality,popularity,search_text,norm_name,norm_brand FROM old.foods WHERE source='personal' AND norm_name NOT IN (SELECT norm_name FROM foods WHERE source='personal')");
                     nd.execSQL("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
                     nd.execSQL("DETACH old"); nd.close();
                 } catch (Exception ignored) {}
             }
             if (cat.exists()) cat.delete();
             tmp.renameTo(cat);
-            java.nio.file.Files.write(ver.toPath(), "2".getBytes());
+            java.nio.file.Files.write(ver.toPath(), "3".getBytes());
         }
         catalog = SQLiteDatabase.openDatabase(cat.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
         diary = SQLiteDatabase.openOrCreateDatabase(new File(getFilesDir(), "diary.db"), null);
@@ -178,6 +183,9 @@ public class MainActivity extends Activity {
         }
         String fq = String.join(" AND ", groups);
         Map<Long,JSONObject> found = new LinkedHashMap<>();
+        try { Cursor pc = catalog.rawQuery("SELECT * FROM foods WHERE source='personal'", null);
+            while (pc.moveToNext()) { JSONObject o=rowJson(pc); found.put(o.getLong("id"), o); } pc.close();
+        } catch (Exception ignored) {}
         collect(found, fq);
         if (found.size() < 8) {
             List<String> vars = new ArrayList<>();
@@ -286,7 +294,7 @@ public class MainActivity extends Activity {
         }
         if (path.equals("/api/history")) {
             JSONArray arr = new JSONArray();
-            Cursor c = diary.rawQuery("SELECT date,SUM(kcal) kcal FROM entries GROUP BY date ORDER BY date DESC LIMIT 60", null);
+            Cursor c = diary.rawQuery("SELECT date,SUM(kcal) kcal FROM entries GROUP BY date ORDER BY date DESC LIMIT 365", null);
             while (c.moveToNext()) arr.put(rowJson(c)); c.close();
             return arr.toString();
         }

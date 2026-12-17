@@ -150,7 +150,8 @@ label{font-size:12px;color:#667;font-weight:700}
 <script>
 const MEALS=[["colazione","☕ Colazione"],["pranzo","🍝 Pranzo"],["cena","🍗 Cena"],["spuntini","🍎 Spuntini"]];
 let date=new Date(), entries=[], goal=2000, currentMeal="pranzo", currentFood=null, timer=null;
-const iso=d=>d.toISOString().slice(0,10);
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=n=>Math.round(n).toLocaleString("it-IT");
 async function api(url,opt){opt=opt||{};const method=opt.method||"GET";
  const body=opt.body||"{}";return JSON.parse(Bridge.call(method,url,body))}
@@ -191,7 +192,7 @@ function render(){
    <div><b>${fmt(e.kcal)}</b> <button onclick="delEntry(${e.id})">✕</button></div></div>`).join(""):'<div class="empty">Nessun alimento</div>'}
   <button class="add" onclick="openSearch('${key}','${label}')">+ Aggiungi alimento</button></div>`}).join("");}
 async function delEntry(id){await api("/api/diary?id="+id,{method:"DELETE"});loadDiary()}
-async function editGoal(){const g=prompt("Obiettivo giornaliero (kcal)",goal);if(!g)return;
+async function editGoal(){const g0=prompt("Obiettivo giornaliero (kcal)",goal);if(!g0)return;const g=String(g0).replace(/\./g,"");
  await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:+g})});loadDiary()}
 function openSearch(meal,label){currentMeal=meal;
  document.getElementById("searchTitle").textContent="Aggiungi a "+label.replace(/^\S+ /,"");
@@ -259,7 +260,7 @@ let calDate=new Date(), calDays=new Set();
 async function openCalendar(){calDate=new Date(date);
  const rows=await api("/api/history"); calDays=new Set(rows.map(r=>r.date));
  document.getElementById("calSheet").classList.add("open"); renderCalendar();}
-function moveMonth(n){calDate.setMonth(calDate.getMonth()+n);renderCalendar()}
+function moveMonth(n){calDate.setDate(1);calDate.setMonth(calDate.getMonth()+n);renderCalendar()}
 function renderCalendar(){
  const y=calDate.getFullYear(), m=calDate.getMonth();
  document.getElementById("calTitle").textContent=calDate.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
@@ -287,8 +288,8 @@ document.addEventListener("touchend",e=>{
 function goBack(){
  const order=["portionSheet","editorSheet","calSheet","searchSheet"];
  for(const id of order){const el=document.getElementById(id);
-  if(el&&el.classList.contains("open")){closeSheet(id);return}}
- if(document.getElementById("tab-diary").classList.contains("hidden"))tab("diary");
+  if(el&&el.classList.contains("open")){closeSheet(id);return true}}
+ if(document.getElementById("tab-diary").classList.contains("hidden")){tab("diary");return true} return false;
 }
 loadDiary();
 </script></body></html>
