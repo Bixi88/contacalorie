@@ -1,0 +1,24 @@
+name: Compila APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Scarica catalogo dalla Release
+        run: |
+          mkdir -p assets
+          curl -L -o assets/catalog.db.gz "https://github.com/${{ github.repository }}/releases/download/catalogo-v1/catalog.db.gz"
+      - name: Compila
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: energino-calorie-apk
+          path: energino-calorie.apk
