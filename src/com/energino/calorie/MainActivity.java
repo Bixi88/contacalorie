@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import org.json.JSONArray;
@@ -18,7 +19,10 @@ import java.util.zip.GZIPInputStream;
 
 public class MainActivity extends Activity {
     SQLiteDatabase catalog, diary;
-    WebView webView;
+    WebView web;
+    boolean hasFts = true;
+    // Da aumentare ogni volta che cambia il catalogo incluso nell'APK
+    static final String CATALOG_VERSION = "4";
 
     static final Map<String,String[]> SYN = new HashMap<>();
     static {
@@ -69,47 +73,92 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF1D7A3A);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         try { openDbs(); } catch (Exception e) { throw new RuntimeException(e); }
-        WebView w = new WebView(this); webView = w;
-        w.setWebChromeClient(new android.webkit.WebChromeClient());
+        WebView w = new WebView(this);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+        // Senza WebChromeClient alert(), confirm() e prompt() non vengono mostrati
+        w.setWebChromeClient(new WebChromeClient());
         w.addJavascriptInterface(new Bridge(), "Bridge");
+        web = w;
         setContentView(w);
         w.loadUrl("file:///android_asset/app.html");
     }
 
     @Override public void onBackPressed() {
-        webView.evaluateJavascript("goBack()", v -> { if (!"true".equals(v)) finish(); });
+        web.evaluateJavascript("goBack()", handled -> { if (!"true".equals(handled)) finish(); });
     }
+
     void openDbs() throws Exception {
+        // Tutto cio' che e' dell'utente sta in diary.db
+        diary = SQLiteDatabase.openOrCreateDatabase(new File(getFilesDir(), "diary.db"), null);
+        diary.execSQL("CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY,date TEXT,meal TEXT,name TEXT,brand TEXT,grams REAL,kcal REAL,protein REAL,carbs REAL,fat REAL,source TEXT)");
+        diary.execSQL("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)");
+        diary.execSQL("CREATE TABLE IF NOT EXISTS personal(id INTEGER PRIMARY KEY,barcode TEXT,name TEXT NOT NULL,brand TEXT,generic_name TEXT,serving_g REAL,kcal_100g REAL NOT NULL,protein_100g REAL NOT NULL,carbs_100g REAL NOT NULL,fat_100g REAL NOT NULL,sugars_100g REAL,fiber_100g REAL,salt_100g REAL)");
+        // Aggiornamento da una versione precedente: gli alimenti personali stanno ancora
+        // nel vecchio catalog.db, vanno portati in diary.db prima di sostituirlo.
+        File oldCat = new File(getFilesDir(), "catalog.db");
+        if (oldCat.exists() && !personalSeeded()) {
+            SQLiteDatabase old = null;
+            try {
+                old = SQLiteDatabase.openDatabase(oldCat.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+                seedPersonal(old);
+            } catch (Exception e) {
+                // vecchio file illeggibile: lo si mette da parte invece di cancellarlo
+                java.nio.file.Files.copy(oldCat.toPath(), new File(getFilesDir(), "catalog_vecchio.db").toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } finally { if (old != null) old.close(); }
+        }
+
+        // Il catalogo e' sacrificabile: sola lettura, riestratto a ogni nuova versione.
         File cat = new File(getFilesDir(), "catalog.db");
         File ver = new File(getFilesDir(), "catalog.version");
         String curVer = "";
         if (ver.exists()) curVer = new String(java.nio.file.Files.readAllBytes(ver.toPath())).trim();
-        if (!cat.exists() || cat.length() < 1000000 || !"3".equals(curVer)) {
+        if (!cat.exists() || !CATALOG_VERSION.equals(curVer)) {
             File tmp = new File(getFilesDir(), "catalog_new.db");
-            InputStream in = new GZIPInputStream(getAssets().open("catalog.db.gz"));
-            OutputStream out = new FileOutputStream(tmp);
-            byte[] buf = new byte[65536]; int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.close(); in.close();
-            if (cat.exists() && cat.length() > 1000000) {
-                try {
-                    SQLiteDatabase nd = SQLiteDatabase.openDatabase(tmp.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
-                    nd.execSQL("ATTACH DATABASE '" + cat.getPath() + "' AS old");
-                    nd.execSQL("INSERT INTO foods(source,source_id,barcode,name,brand,generic_name,category,countries,serving_g,kcal_100g,protein_100g,carbs_100g,fat_100g,sugars_100g,fiber_100g,salt_100g,quality,popularity,search_text,norm_name,norm_brand) SELECT source,source_id,barcode,name,brand,generic_name,category,countries,serving_g,kcal_100g,protein_100g,carbs_100g,fat_100g,sugars_100g,fiber_100g,salt_100g,quality,popularity,search_text,norm_name,norm_brand FROM old.foods WHERE source='personal' AND norm_name NOT IN (SELECT norm_name FROM foods WHERE source='personal')");
-                    nd.execSQL("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
-                    nd.execSQL("DETACH old"); nd.close();
-                } catch (Exception ignored) {}
+            try (InputStream in = new GZIPInputStream(getAssets().open("catalog.db.gz"));
+                 OutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             }
-            if (cat.exists()) cat.delete();
-            tmp.renameTo(cat);
-            java.nio.file.Files.write(ver.toPath(), "3".getBytes());
+            java.nio.file.Files.move(tmp.toPath(), cat.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            java.nio.file.Files.write(ver.toPath(), CATALOG_VERSION.getBytes());
         }
-        catalog = SQLiteDatabase.openDatabase(cat.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
-        diary = SQLiteDatabase.openOrCreateDatabase(new File(getFilesDir(), "diary.db"), null);
-        diary.execSQL("CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY,date TEXT,meal TEXT,name TEXT,brand TEXT,grams REAL,kcal REAL,protein REAL,carbs REAL,fat REAL,source TEXT)");
-        diary.execSQL("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)");
+        catalog = SQLiteDatabase.openDatabase(cat.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+        try {
+            Cursor c = catalog.rawQuery("SELECT rowid FROM foods_fts WHERE foods_fts MATCH ? LIMIT 1", new String[]{"latte"});
+            c.moveToFirst(); c.close();
+        } catch (Exception e) { hasFts = false; }
+
+        if (!personalSeeded()) seedPersonal(catalog);
+    }
+
+    boolean personalSeeded() {
+        Cursor s = diary.rawQuery("SELECT v FROM settings WHERE k='personal_seeded'", null);
+        boolean seeded = s.moveToFirst(); s.close();
+        return seeded;
+    }
+
+    void seedPersonal(SQLiteDatabase from) throws Exception {
+            diary.beginTransaction();
+            try {
+                Cursor c = from.rawQuery("SELECT barcode,name,brand,generic_name,serving_g,kcal_100g,protein_100g,carbs_100g,fat_100g,sugars_100g,fiber_100g,salt_100g FROM foods WHERE source='personal' ORDER BY id", null);
+                while (c.moveToNext()) {
+                    JSONObject o = rowJson(c);
+                    ContentValues v = new ContentValues();
+                    for (int i = 0; i < c.getColumnCount(); i++) {
+                        String k = c.getColumnName(i);
+                        if (c.isNull(i)) v.putNull(k);
+                        else if (i < 4) v.put(k, o.getString(k));
+                        else v.put(k, o.getDouble(k));
+                    }
+                    if (diary.insert("personal", null, v) < 0) throw new IOException("import alimenti personali fallito");
+                }
+                c.close();
+                diary.execSQL("INSERT INTO settings(k,v) VALUES('personal_seeded','1')");
+                diary.setTransactionSuccessful();
+            } finally { diary.endTransaction(); }
     }
 
     JSONObject rowJson(Cursor c) throws Exception {
@@ -160,93 +209,107 @@ public class MainActivity extends Activity {
                 if (SYN.containsKey(t) && Arrays.asList(SYN.get(t)).contains(fl)) wanted = true;
             if (nameWords.contains(fl) && !wanted) s -= 45;
         }
+        if ("base".equals(r.optString("source"))) s += 420;
         if ("openfoodfacts_it".equals(r.optString("source"))) s += 120;
         s += r.optDouble("quality") * 0.8;
         s += Math.min(60, Math.log10(r.optDouble("popularity") + 1) * 18);
         return s;
     }
 
+    static List<String> variants(String tok) {
+        List<String> vars = new ArrayList<>(); vars.add(tok);
+        if (SYN.containsKey(tok)) vars.addAll(Arrays.asList(SYN.get(tok)));
+        return vars;
+    }
+
     JSONArray search(String q) throws Exception {
         List<String> toks = tokens(q);
         JSONArray out = new JSONArray();
         if (toks.isEmpty()) return out;
-        List<String> groups = new ArrayList<>();
-        for (String tok : toks) {
-            List<String> vars = new ArrayList<>(); vars.add(tok);
-            if (SYN.containsKey(tok)) vars.addAll(Arrays.asList(SYN.get(tok)));
-            StringBuilder g = new StringBuilder("(");
-            for (int i = 0; i < vars.size(); i++) {
-                if (i > 0) g.append(" OR ");
-                g.append('"').append(vars.get(i)).append("\"*");
-            }
-            groups.add(g.append(")").toString());
-        }
-        String fq = String.join(" AND ", groups);
-        Map<Long,JSONObject> found = new LinkedHashMap<>();
-        try { Cursor pc = catalog.rawQuery("SELECT * FROM foods WHERE source='personal'", null);
-            while (pc.moveToNext()) { JSONObject o=rowJson(pc); found.put(o.getLong("id"), o); } pc.close();
-        } catch (Exception ignored) {}
-        collect(found, fq);
-        if (found.size() < 8) {
-            List<String> vars = new ArrayList<>();
-            for (String tok : toks) {
-                vars.add('"' + tok + "\"*");
-                if (SYN.containsKey(tok)) for (String v : SYN.get(tok)) vars.add('"' + v + "\"*");
-            }
-            collect(found, String.join(" OR ", vars));
-        }
         String qn = norm(q);
+
+        // 1) alimenti personali: sono pochi, si guardano tutti e vanno sempre in cima
+        List<JSONObject> mine = new ArrayList<>();
+        Cursor p = diary.rawQuery("SELECT * FROM personal", null);
+        while (p.moveToNext()) {
+            JSONObject o = rowJson(p);
+            String hay = norm(o.optString("name") + " " + o.optString("brand") + " " + o.optString("generic_name"));
+            boolean all = true;
+            for (String tok : toks) {
+                boolean any = false;
+                for (String v : variants(tok)) if (hay.contains(v)) { any = true; break; }
+                if (!any) { all = false; break; }
+            }
+            if (!all) continue;
+            o.put("source", "personal");
+            o.put("quality", 100); o.put("popularity", 999);
+            o.put("norm_name", norm(o.optString("name"))); o.put("norm_brand", norm(o.optString("brand")));
+            o.put("_score", score(o, qn, toks));
+            mine.add(o);
+        }
+        p.close();
+        mine.sort((a, b) -> Double.compare(b.optDouble("_score"), a.optDouble("_score")));
+
+        // 2) catalogo
+        Map<Long,JSONObject> found = new LinkedHashMap<>();
+        collect(found, toks, qn, true);
+        if (found.size() < 8 && toks.size() > 1) collect(found, toks, qn, false);
         List<JSONObject> ranked = new ArrayList<>(found.values());
         for (JSONObject r : ranked) r.put("_score", score(r, qn, toks));
         ranked.sort((a, b) -> Double.compare(b.optDouble("_score"), a.optDouble("_score")));
+
+        for (JSONObject r : mine) { if (out.length() >= 25) break; out.put(r); }
         Set<String> seen = new HashSet<>();
         for (JSONObject r : ranked) {
-            String key = r.optString("norm_name") + "|" + r.optString("norm_brand") + "|" + Math.round(r.optDouble("kcal_100g"));
-            if (!seen.add(key)) continue;
-            out.put(r);
             if (out.length() >= 25) break;
+            String key = r.optString("norm_name") + "|" + r.optString("norm_brand") + "|" + Math.round(r.optDouble("kcal_100g"));
+            if (seen.add(key)) out.put(r);
         }
         return out;
     }
 
-    void collect(Map<Long,JSONObject> found, String fq) throws Exception {
-        try {
-            Cursor c = catalog.rawQuery(
-                "SELECT f.* FROM foods_fts JOIN foods f ON f.id=foods_fts.rowid WHERE foods_fts MATCH ? LIMIT 200",
-                new String[]{fq});
-            while (c.moveToNext()) {
-                JSONObject o = rowJson(c);
-                found.putIfAbsent(o.getLong("id"), o);
+    // all = devono esserci tutte le parole (ognuna o un suo sinonimo); altrimenti ne basta una
+    void collect(Map<Long,JSONObject> found, List<String> toks, String qn, boolean all) throws Exception {
+        String order = " ORDER BY (f.norm_name = ?) DESC, (f.source = 'base') DESC, (f.norm_name LIKE ?) DESC, f.popularity DESC, f.quality DESC LIMIT 300";
+        List<String> args = new ArrayList<>();
+        String sql;
+        List<String> groups = new ArrayList<>();
+        if (hasFts) {
+            for (String tok : toks) {
+                List<String> alts = new ArrayList<>();
+                for (String v : variants(tok)) alts.add('"' + v + "\"*");
+                groups.add("(" + String.join(" OR ", alts) + ")");
             }
-            c.close();
-        } catch (Exception e) {
-            // Fallback if the device SQLite lacks FTS5: LIKE over normalized text.
-            String[] terms = fq.replaceAll("[\"()*]", " ").replaceAll("\\b(AND|OR)\\b", " ")
-                .trim().split("\\s+");
-            StringBuilder where = new StringBuilder();
-            List<String> args = new ArrayList<>();
-            for (String t : terms) {
-                if (t.length() < 2) continue;
-                if (where.length() > 0) where.append(" AND ");
-                where.append("(norm_name LIKE ? OR norm_brand LIKE ? OR search_text LIKE ?)");
-                args.add("%" + t + "%"); args.add("%" + t + "%"); args.add("%" + t + "%");
+            args.add(String.join(all ? " AND " : " OR ", groups));
+            sql = "SELECT f.* FROM foods_fts JOIN foods f ON f.id=foods_fts.rowid WHERE foods_fts MATCH ? AND f.source<>'personal'" + order;
+        } else {
+            for (String tok : toks) {
+                List<String> alts = new ArrayList<>();
+                for (String v : variants(tok)) {
+                    alts.add("(f.norm_name || ' ' || f.norm_brand || ' ' || f.search_text) LIKE ?");
+                    args.add("%" + v + "%");
+                }
+                groups.add("(" + String.join(" OR ", alts) + ")");
             }
-            if (where.length() == 0) return;
-            Cursor c = catalog.rawQuery("SELECT * FROM foods WHERE " + where + " LIMIT 200",
-                args.toArray(new String[0]));
-            while (c.moveToNext()) {
-                JSONObject o = rowJson(c);
-                found.putIfAbsent(o.getLong("id"), o);
-            }
-            c.close();
+            sql = "SELECT f.* FROM foods f WHERE f.source<>'personal' AND (" + String.join(all ? " AND " : " OR ", groups) + ")" + order;
         }
+        args.add(qn); args.add(qn + "%");
+        Cursor c = catalog.rawQuery(sql, args.toArray(new String[0]));
+        while (c.moveToNext()) {
+            JSONObject o = rowJson(c);
+            found.putIfAbsent(o.getLong("id"), o);
+        }
+        c.close();
     }
 
     public class Bridge {
         @JavascriptInterface
         public String call(String method, String url, String body) {
             try { return dispatch(method, url, new JSONObject(body)); }
-            catch (Exception e) { return "{\"error\":\"" + e.getMessage() + "\"}"; }
+            catch (Exception e) {
+                try { return new JSONObject().put("error", String.valueOf(e.getMessage())).toString(); }
+                catch (Exception e2) { return "{\"error\":\"errore\"}"; }
+            }
         }
     }
 
@@ -289,49 +352,54 @@ public class MainActivity extends Activity {
         if (path.equals("/api/goal")) {
             ContentValues v = new ContentValues();
             v.put("k", "goal"); v.put("v", String.valueOf(d.getDouble("goal")));
+            double goal = d.getDouble("goal");
+            if (goal < 800 || goal > 6000) throw new IllegalArgumentException("Obiettivo non valido");
             diary.insertWithOnConflict("settings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
             return "{\"ok\":true}";
         }
         if (path.equals("/api/history")) {
             JSONArray arr = new JSONArray();
-            Cursor c = diary.rawQuery("SELECT date,SUM(kcal) kcal FROM entries GROUP BY date ORDER BY date DESC LIMIT 365", null);
+            Cursor c = diary.rawQuery("SELECT date,SUM(kcal) kcal FROM entries GROUP BY date ORDER BY date DESC LIMIT 60", null);
             while (c.moveToNext()) arr.put(rowJson(c)); c.close();
+            return arr.toString();
+        }
+        if (path.equals("/api/days")) {
+            JSONArray arr = new JSONArray();
+            Cursor c = diary.rawQuery("SELECT DISTINCT date FROM entries", null);
+            while (c.moveToNext()) arr.put(c.getString(0));
+            c.close();
             return arr.toString();
         }
         if (path.equals("/api/personal") && method.equals("GET")) {
             JSONArray arr = new JSONArray();
-            Cursor c = catalog.rawQuery("SELECT * FROM foods WHERE source='personal' ORDER BY name", null);
+            Cursor c = diary.rawQuery("SELECT * FROM personal ORDER BY name", null);
             while (c.moveToNext()) arr.put(rowJson(c)); c.close();
             return arr.toString();
         }
         if (path.equals("/api/personal") && method.equals("POST")) {
-            String name = d.getString("name").trim(), brand = d.optString("brand").trim(), alias = d.optString("alias").trim();
             ContentValues v = new ContentValues();
-            String bc = d.optString("barcode");
+            String bc = d.optString("barcode").trim();
             if (bc.isEmpty()) v.putNull("barcode"); else v.put("barcode", bc);
-            v.put("name", name); v.put("brand", brand); v.put("generic_name", alias);
-            v.put("serving_g", d.optDouble("serving_g", 100));
-            v.put("kcal_100g", d.getDouble("kcal")); v.put("protein_100g", d.optDouble("protein"));
-            v.put("carbs_100g", d.optDouble("carbs")); v.put("fat_100g", d.optDouble("fat"));
-            v.put("sugars_100g", d.optDouble("sugars")); v.put("fiber_100g", d.optDouble("fiber"));
-            v.put("salt_100g", d.optDouble("salt"));
-            v.put("search_text", name + " " + brand + " " + alias);
-            v.put("norm_name", norm(name)); v.put("norm_brand", norm(brand));
-            if (!d.isNull("id") && d.optLong("id") > 0) {
-                catalog.update("foods", v, "id=? AND source='personal'",
-                    new String[]{String.valueOf(d.getLong("id"))});
-            } else {
-                v.put("source", "personal"); v.put("source_id", "editor");
-                v.put("category", "Personale"); v.put("countries", "Italy");
-                v.put("quality", 100); v.put("popularity", 999);
-                catalog.insert("foods", null, v);
+            String name = d.getString("name").trim();
+            if (name.isEmpty()) throw new IllegalArgumentException("Manca il nome");
+            v.put("name", name);
+            v.put("brand", d.optString("brand").trim()); v.put("generic_name", d.optString("alias").trim());
+            v.put("kcal_100g", d.getDouble("kcal")); v.put("protein_100g", d.optDouble("protein", 0));
+            v.put("carbs_100g", d.optDouble("carbs", 0)); v.put("fat_100g", d.optDouble("fat", 0));
+            String[][] opt = {{"serving_g","serving_g"},{"sugars","sugars_100g"},{"fiber","fiber_100g"},{"salt","salt_100g"}};
+            for (String[] f : opt) {
+                double x = d.optDouble(f[0]);
+                if (Double.isNaN(x) || Double.isInfinite(x)) v.putNull(f[1]); else v.put(f[1], x);
             }
-            catalog.execSQL("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
+            long res;
+            if (!d.isNull("id") && d.optLong("id") > 0)
+                res = diary.update("personal", v, "id=?", new String[]{String.valueOf(d.getLong("id"))});
+            else res = diary.insert("personal", null, v);
+            if (res <= 0) throw new IOException("Salvataggio non riuscito");
             return "{\"ok\":true}";
         }
         if (path.equals("/api/personal") && method.equals("DELETE")) {
-            catalog.delete("foods", "id=? AND source='personal'", new String[]{param(url, "id")});
-            catalog.execSQL("INSERT INTO foods_fts(foods_fts) VALUES('rebuild')");
+            diary.delete("personal", "id=?", new String[]{param(url, "id")});
             return "{\"ok\":true}";
         }
         return "{\"error\":\"not found\"}";

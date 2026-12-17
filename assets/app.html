@@ -150,11 +150,19 @@ label{font-size:12px;color:#667;font-weight:700}
 <script>
 const MEALS=[["colazione","☕ Colazione"],["pranzo","🍝 Pranzo"],["cena","🍗 Cena"],["spuntini","🍎 Spuntini"]];
 let date=new Date(), entries=[], goal=2000, currentMeal="pranzo", currentFood=null, timer=null;
+// data locale (toISOString e' UTC: dopo mezzanotte darebbe il giorno prima)
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let found=[], mine=[];
 const fmt=n=>Math.round(n).toLocaleString("it-IT");
+const fmt1=n=>(+n||0).toLocaleString("it-IT",{maximumFractionDigits:1});
 async function api(url,opt){opt=opt||{};const method=opt.method||"GET";
- const body=opt.body||"{}";return JSON.parse(Bridge.call(method,url,body))}
+ const body=opt.body||"{}";const r=JSON.parse(Bridge.call(method,url,body));
+ if(r&&r.error){alert("Errore: "+r.error);throw new Error(r.error)}
+ return r}
+function parseGoal(t){t=String(t).trim();
+ if(/^\d{1,2}[.,\s]\d{3}$/.test(t))t=t.replace(/\D/g,"");
+ const g=/^\d+$/.test(t)?+t:NaN;return g>=800&&g<=6000?g:null}
 function tab(t){for(const x of["diary","history","editor"]){document.getElementById("tab-"+x).classList.toggle("hidden",x!==t);
  document.getElementById("nav-"+x).classList.toggle("on",x===t)}
  if(t==="history")loadHistory(); if(t==="editor")loadPersonal();}
@@ -165,8 +173,8 @@ async function loadDiary(){
  if(goal===null){goal=2000;document.getElementById("welcomeSheet").classList.add("open");}
  render();}
 function setGoalInput(g){document.getElementById("goalInput").value=g}
-async function saveFirstGoal(){const g=+document.getElementById("goalInput").value;
- if(!g||g<800||g>6000){alert("Inserisci un obiettivo valido (800–6000 kcal)");return}
+async function saveFirstGoal(){const g=parseGoal(document.getElementById("goalInput").value);
+ if(!g){alert("Inserisci un obiettivo valido (800–6000 kcal)");return}
  await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:g})});
  closeSheet("welcomeSheet");loadDiary();}
 function render(){
@@ -188,12 +196,13 @@ function render(){
   const list=entries.filter(e=>e.meal===key);
   const sum=list.reduce((s,e)=>s+e.kcal,0);
   return `<div class="meal"><div class="mealhead"><b>${label}</b><span>${fmt(sum)} kcal</span></div>
-  ${list.length?list.map(e=>`<div class="entry"><div>${e.name}<br><small>${e.brand||""} · ${fmt(e.grams)} g · P ${fmt(e.protein)} C ${fmt(e.carbs)} G ${fmt(e.fat)}</small></div>
+  ${list.length?list.map(e=>`<div class="entry"><div>${esc(e.name)}<br><small>${esc(e.brand)} · ${fmt(e.grams)} g · P ${fmt(e.protein)} C ${fmt(e.carbs)} G ${fmt(e.fat)}</small></div>
    <div><b>${fmt(e.kcal)}</b> <button onclick="delEntry(${e.id})">✕</button></div></div>`).join(""):'<div class="empty">Nessun alimento</div>'}
   <button class="add" onclick="openSearch('${key}','${label}')">+ Aggiungi alimento</button></div>`}).join("");}
 async function delEntry(id){await api("/api/diary?id="+id,{method:"DELETE"});loadDiary()}
-async function editGoal(){const g0=prompt("Obiettivo giornaliero (kcal)",goal);if(!g0)return;const g=String(g0).replace(/\./g,"");
- await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:+g})});loadDiary()}
+async function editGoal(){const t=prompt("Obiettivo giornaliero (kcal)",goal);if(t===null)return;
+ const g=parseGoal(t);if(!g){alert("Inserisci un obiettivo valido (800–6000 kcal)");return}
+ await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:g})});loadDiary()}
 function openSearch(meal,label){currentMeal=meal;
  document.getElementById("searchTitle").textContent="Aggiungi a "+label.replace(/^\S+ /,"");
  document.getElementById("searchSheet").classList.add("open");
@@ -202,20 +211,19 @@ function openSearch(meal,label){currentMeal=meal;
 function closeSheet(id){document.getElementById(id).classList.remove("open")}
 function debounceSearch(){clearTimeout(timer);timer=setTimeout(doSearch,450)}
 let searchSeq=0;
-async function doSearch(){const q=document.getElementById("q").value.trim(); if(q.length<3)return; const seq=++searchSeq;
- if(q.length<2){document.getElementById("results").innerHTML="";return}
- const rows=await api("/api/search?q="+encodeURIComponent(q));
- if(rows.error){document.getElementById("results").innerHTML='<div class="empty">Errore ricerca: '+rows.error+'</div>';return}
- document.getElementById("results").innerHTML=rows.length?rows.map((r,i)=>
-  `<div class="result" onclick='pickFood(${JSON.stringify(r).replace(/'/g,"&#39;")})'>
-   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${r.name}</b>
-   ${r.source==="personal"?'<span class="badge">MIO</span>':""}
-   <small>${r.brand||""} · per 100 g · P ${r.protein_100g} C ${r.carbs_100g} G ${r.fat_100g}</small></div>`).join("")
+async function doSearch(){const q=document.getElementById("q").value.trim(), box=document.getElementById("results");
+ if(q.length<3){box.innerHTML="";return}
+ found=await api("/api/search?q="+encodeURIComponent(q));
+ box.innerHTML=found.length?found.map((r,i)=>
+  `<div class="result" onclick="pickFood(found[${i}])">
+   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${esc(r.name)}</b>
+   ${r.source==="personal"?'<span class="badge">MIO</span>':r.source==="base"?'<span class="badge">BASE</span>':""}
+   <small>${esc(r.brand)} · per 100 g · P ${fmt1(r.protein_100g)} C ${fmt1(r.carbs_100g)} G ${fmt1(r.fat_100g)}</small></div>`).join("")
   :'<div class="empty">Nessun risultato. Crealo nell’editor qui sotto.</div>';}
 function pickFood(r){currentFood=r;closeSheet("searchSheet");
  document.getElementById("pName").textContent=r.name;
  document.getElementById("pMeta").textContent=(r.brand||"")+" · "+fmt(r.kcal_100g)+" kcal/100 g";
- const serving=r.serving_g&&r.serving_g!==100?r.serving_g:null;
+ const serving=r.serving_g>0&&r.serving_g<=2000&&r.serving_g!==100?+r.serving_g:null;
  document.getElementById("presets").innerHTML=[50,100,150,200].map(g=>`<button onclick="setGrams(${g})">${g} g</button>`).join("")
   +(serving?`<button onclick="setGrams(${serving})">1 porzione (${serving} g)</button>`:"");
  setGrams(serving||100);
@@ -224,6 +232,7 @@ function setGrams(g){document.getElementById("grams").value=g;calcPortion()}
 function calcPortion(){const g=+document.getElementById("grams").value||0,r=currentFood,k=g/100;
  document.getElementById("pCalc").innerHTML=`<b>${fmt(r.kcal_100g*k)} kcal</b> · P ${fmt(r.protein_100g*k)} g · C ${fmt(r.carbs_100g*k)} g · G ${fmt(r.fat_100g*k)} g`;}
 async function saveEntry(){const g=+document.getElementById("grams").value||0,r=currentFood,k=g/100;
+ if(g<=0||g>10000){alert("Inserisci una quantità valida");return}
  await api("/api/diary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
   date:iso(date),meal:currentMeal,name:r.name,brand:r.brand,grams:g,
   kcal:r.kcal_100g*k,protein:r.protein_100g*k,carbs:r.carbs_100g*k,fat:r.fat_100g*k,source:r.source})});
@@ -233,11 +242,11 @@ async function loadHistory(){const rows=await api("/api/history");
   `<div class="hist" onclick="date=new Date('${r.date}T12:00');tab('diary');loadDiary()">
    <span>${new Date(r.date+"T12:00").toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"long"})}</span>
    <b>${fmt(r.kcal)} kcal</b></div>`).join(""):'<div class="empty">Ancora nessun giorno registrato.</div>';}
-async function loadPersonal(){const rows=await api("/api/personal");
- document.getElementById("personal").innerHTML=rows.map(r=>
-  `<div class="result" onclick='openEditor(${JSON.stringify(r).replace(/'/g,"&#39;")})'>
-   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${r.name}</b>
-   <small>${r.brand||""} · P ${r.protein_100g} C ${r.carbs_100g} G ${r.fat_100g} · tocca per modificare</small></div>`).join("");}
+async function loadPersonal(){mine=await api("/api/personal");
+ document.getElementById("personal").innerHTML=mine.map((r,i)=>
+  `<div class="result" onclick="openEditor(mine[${i}])">
+   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${esc(r.name)}</b>
+   <small>${esc(r.brand)} · P ${fmt1(r.protein_100g)} C ${fmt1(r.carbs_100g)} G ${fmt1(r.fat_100g)} · tocca per modificare</small></div>`).join("");}
 function openEditor(r){const v=(id,val)=>document.getElementById(id).value=val??"";
  document.getElementById("eTitle").textContent=r?"Modifica alimento":"Nuovo alimento personale";
  v("eId",r?.id);v("eName",r?.name);v("eBrand",r?.brand);v("eAlias",r?.generic_name);
@@ -258,7 +267,7 @@ async function deletePersonal(){if(!confirm("Eliminare questo alimento personale
  closeSheet("editorSheet");loadPersonal();}
 let calDate=new Date(), calDays=new Set();
 async function openCalendar(){calDate=new Date(date);
- const rows=await api("/api/history"); calDays=new Set(rows.map(r=>r.date));
+ calDays=new Set(await api("/api/days"));
  document.getElementById("calSheet").classList.add("open"); renderCalendar();}
 function moveMonth(n){calDate.setDate(1);calDate.setMonth(calDate.getMonth()+n);renderCalendar()}
 function renderCalendar(){
@@ -289,7 +298,8 @@ function goBack(){
  const order=["portionSheet","editorSheet","calSheet","searchSheet"];
  for(const id of order){const el=document.getElementById(id);
   if(el&&el.classList.contains("open")){closeSheet(id);return true}}
- if(document.getElementById("tab-diary").classList.contains("hidden")){tab("diary");return true} return false;
+ if(document.getElementById("tab-diary").classList.contains("hidden")){tab("diary");return true}
+ return false;
 }
 loadDiary();
 </script></body></html>
