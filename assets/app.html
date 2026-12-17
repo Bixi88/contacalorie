@@ -1,0 +1,278 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Energino Verdino — Calorie</title>
+<style>
+*{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:#eef1ee;color:#17211a}
+.phone{max-width:430px;margin:0 auto;background:#f7f8f7;min-height:100vh;box-shadow:0 0 30px #0002}
+header{background:linear-gradient(160deg,#1d7a3a,#35a852);color:#fff;padding:18px 18px 22px;border-radius:0 0 24px 24px}
+h1{font-size:20px;margin:0 0 2px}.sub{opacity:.85;font-size:13px}
+.datebar{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px}
+.datebar button{background:#ffffff2b;color:#fff;border:0;width:34px;height:34px;border-radius:50%;font-size:18px;cursor:pointer}
+.datebar b{font-size:16px;text-transform:capitalize}
+.ringwrap{display:flex;align-items:center;gap:18px;margin-top:10px}
+.ring{width:128px;height:128px;border-radius:50%;display:grid;place-items:center;flex:none;
+ background:conic-gradient(#fff var(--p,0%),#ffffff38 0)}
+.ring>div{width:102px;height:102px;border-radius:50%;background:#238544;display:grid;place-items:center;text-align:center}
+.ring b{font-size:30px;line-height:1}.ring span{font-size:11px;opacity:.85}
+.kpis{flex:1;font-size:14px}.kpis div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #ffffff30}
+.macros{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:16px}
+.macro{background:#ffffff22;border-radius:14px;padding:10px}.macro b{font-size:17px}.macro span{display:block;font-size:11px;opacity:.85}
+.bar{height:5px;background:#ffffff38;border-radius:3px;margin-top:7px}.bar i{display:block;height:100%;background:#fff;border-radius:3px}
+main{padding:16px 14px 90px}
+.meal{background:#fff;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+.mealhead{display:flex;justify-content:space-between;align-items:center}
+.mealhead b{font-size:16px}.mealhead span{color:#1d7a3a;font-weight:700}
+.add{margin-top:10px;width:100%;border:1.5px dashed #35a852;color:#1d7a3a;background:#eef7f0;border-radius:12px;padding:10px;font-weight:700;cursor:pointer}
+.entry{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #eee;font-size:14px}
+.entry small{color:#778}.entry button{border:0;background:none;color:#c0392b;cursor:pointer;font-size:16px}
+.empty{color:#99a;font-size:13px;padding:6px 0}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(430px,100%);background:#fff;display:flex;border-top:1px solid #e3e7e3;z-index:5}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:12px;cursor:pointer;color:#667}
+nav button.on{color:#1d7a3a;font-weight:800}
+.sheet{position:fixed;inset:0;background:#0008;display:none;z-index:10}
+.sheet.open{display:block}
+.panel{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(430px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:18px}
+.panel h2{margin:0 0 12px;font-size:18px}
+input,select{width:100%;padding:12px;border:1.5px solid #d8ded8;border-radius:12px;font-size:15px;margin-bottom:10px;background:#fff}
+label{font-size:12px;color:#667;font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.result{padding:11px 4px;border-bottom:1px solid #eee;cursor:pointer}
+.result b{font-size:15px}.result small{color:#778;display:block}
+.result .kcal{float:right;color:#1d7a3a;font-weight:800}
+.badge{background:#e5f3e9;color:#1d7a3a;font-size:10px;padding:2px 7px;border-radius:99px;font-weight:800}
+.primary{width:100%;background:#1d7a3a;color:#fff;border:0;border-radius:13px;padding:14px;font-size:16px;font-weight:800;cursor:pointer}
+.ghost{width:100%;background:#eef1ee;border:0;border-radius:13px;padding:12px;font-weight:700;cursor:pointer;margin-top:8px}
+.hist{display:flex;justify-content:space-between;background:#fff;border-radius:14px;padding:13px;margin-bottom:9px;cursor:pointer}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.presets button{border:1.5px solid #35a852;color:#1d7a3a;background:#fff;border-radius:99px;padding:7px 12px;cursor:pointer;font-weight:700}
+.hidden{display:none}
+</style></head><body>
+<div class="phone">
+<header>
+ <h1>🥦 Energino Verdino</h1><div class="sub">Il tuo diario alimentare</div>
+ <div class="datebar"><button onclick="moveDay(-1)">‹</button><b id="datelabel" onclick="openCalendar()" style="cursor:pointer"></b><button onclick="moveDay(1)">›</button></div>
+ <div class="ringwrap">
+  <div class="ring" id="ring"><div><div><b id="remaining">0</b><br><span>kcal rimanenti</span></div></div></div>
+  <div class="kpis">
+   <div><span>Obiettivo</span><b id="goalv" onclick="editGoal()" style="cursor:pointer"></b></div>
+   <div><span>Consumate</span><b id="eatenv">0</b></div>
+   <div><span>Proteine</span><b id="pv">0 g</b></div>
+  </div>
+ </div>
+ <div class="macros">
+  <div class="macro"><span>Carboidrati</span><b id="cv">0 g</b><div class="bar"><i id="cb"></i></div></div>
+  <div class="macro"><span>Proteine</span><b id="pv2">0 g</b><div class="bar"><i id="pb"></i></div></div>
+  <div class="macro"><span>Grassi</span><b id="fv">0 g</b><div class="bar"><i id="fb"></i></div></div>
+ </div>
+</header>
+<main>
+ <section id="tab-diary"></section>
+ <section id="tab-history" class="hidden"><h3>Storico</h3><div id="history"></div></section>
+ <section id="tab-editor" class="hidden">
+  <h3>I miei alimenti</h3>
+  <button class="primary" onclick="openEditor()">+ Nuovo alimento personale</button>
+  <div id="personal" style="margin-top:14px"></div>
+ </section>
+</main>
+<nav>
+ <button id="nav-diary" class="on" onclick="tab('diary')">🍽️<br>Diario</button>
+ <button id="nav-history" onclick="tab('history')">📅<br>Storico</button>
+ <button id="nav-editor" onclick="tab('editor')">✏️<br>Editor</button>
+</nav>
+</div>
+
+<div class="sheet" id="searchSheet"><div class="panel">
+ <h2 id="searchTitle">Aggiungi alimento</h2>
+ <input id="q" placeholder="Cerca alimento o marca…" oninput="debounceSearch()">
+ <div id="results"></div>
+ <button class="ghost" onclick="closeSheet('searchSheet');openEditor()">Non lo trovi? Crealo nell’editor</button>
+ <button class="ghost" onclick="closeSheet('searchSheet')">Chiudi</button>
+</div></div>
+
+<div class="sheet" id="portionSheet"><div class="panel">
+ <h2 id="pName"></h2><div id="pMeta" style="color:#778;margin-bottom:12px"></div>
+ <div class="presets" id="presets"></div>
+ <label>Quantità (g / ml)</label><input id="grams" type="number" inputmode="decimal" oninput="calcPortion()">
+ <div id="pCalc" style="font-size:16px;margin:8px 0 14px"></div>
+ <button class="primary" onclick="saveEntry()">Aggiungi al diario</button>
+ <button class="ghost" onclick="closeSheet('portionSheet')">Annulla</button>
+</div></div>
+
+<div class="sheet" id="editorSheet"><div class="panel">
+ <h2 id="eTitle">Nuovo alimento personale</h2>
+ <input type="hidden" id="eId">
+ <label>Nome *</label><input id="eName" placeholder="Es. High Protein Soia Cacao">
+ <label>Marca</label><input id="eBrand" placeholder="Es. Fior di Natura, Eurospin">
+ <label>Alias di ricerca</label><input id="eAlias" placeholder="Parole alternative, es. latte soia cioccolato">
+ <div class="row"><div><label>Codice a barre</label><input id="eBarcode"></div>
+ <div><label>Porzione tipica (g)</label><input id="eServing" type="number" value="100"></div></div>
+ <p style="color:#667;font-size:13px">Valori per <b>100 g / 100 ml</b>, come in etichetta:</p>
+ <div class="row"><div><label>Calorie (kcal) *</label><input id="eKcal" type="number" step="any"></div>
+ <div><label>Proteine (g) *</label><input id="eProtein" type="number" step="any"></div></div>
+ <div class="row"><div><label>Carboidrati (g) *</label><input id="eCarbs" type="number" step="any"></div>
+ <div><label>Grassi (g) *</label><input id="eFat" type="number" step="any"></div></div>
+ <div class="row3"><div><label>Zuccheri</label><input id="eSugars" type="number" step="any"></div>
+ <div><label>Fibre</label><input id="eFiber" type="number" step="any"></div>
+ <div><label>Sale</label><input id="eSalt" type="number" step="any"></div></div>
+ <button class="primary" onclick="savePersonal()">Salva alimento</button>
+ <button class="ghost" id="eDelete" onclick="deletePersonal()">Elimina</button>
+ <button class="ghost" onclick="closeSheet('editorSheet')">Chiudi</button>
+</div></div>
+
+<div class="sheet" id="calSheet"><div class="panel">
+ <div style="display:flex;justify-content:space-between;align-items:center">
+  <button class="ghost" style="width:44px;margin:0" onclick="moveMonth(-1)">‹</button>
+  <h2 id="calTitle" style="text-transform:capitalize;margin:0"></h2>
+  <button class="ghost" style="width:44px;margin:0" onclick="moveMonth(1)">›</button>
+ </div>
+ <div style="display:grid;grid-template-columns:repeat(7,1fr);text-align:center;color:#889;font-size:12px;margin:14px 0 6px">
+  <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span></div>
+ <div id="calGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center"></div>
+ <p style="color:#889;font-size:12px;text-align:center">I giorni cerchiati hanno alimenti inseriti</p>
+ <button class="ghost" onclick="closeSheet('calSheet')">Chiudi</button>
+</div></div>
+
+<div class="sheet" id="welcomeSheet"><div class="panel" style="text-align:center">
+ <div style="font-size:52px">🥦</div>
+ <h2>Benvenuto, Fabrizio!</h2>
+ <p style="color:#667">Prima di iniziare, scegli il tuo <b>obiettivo calorico giornaliero</b>. Potrai cambiarlo quando vuoi toccandolo nella schermata principale.</p>
+ <div class="presets" style="justify-content:center">
+  <button onclick="setGoalInput(1600)">1.600</button><button onclick="setGoalInput(1800)">1.800</button>
+  <button onclick="setGoalInput(2000)">2.000</button><button onclick="setGoalInput(2200)">2.200</button>
+  <button onclick="setGoalInput(2500)">2.500</button>
+ </div>
+ <label>Obiettivo (kcal al giorno)</label>
+ <input id="goalInput" type="number" inputmode="numeric" placeholder="Es. 2100" style="text-align:center;font-size:20px">
+ <button class="primary" onclick="saveFirstGoal()">Inizia</button>
+</div></div>
+
+<script>
+const MEALS=[["colazione","☕ Colazione"],["pranzo","🍝 Pranzo"],["cena","🍗 Cena"],["spuntini","🍎 Spuntini"]];
+let date=new Date(), entries=[], goal=2000, currentMeal="pranzo", currentFood=null, timer=null;
+const iso=d=>d.toISOString().slice(0,10);
+const fmt=n=>Math.round(n).toLocaleString("it-IT");
+async function api(url,opt){opt=opt||{};const method=opt.method||"GET";
+ const body=opt.body||"{}";return JSON.parse(Bridge.call(method,url,body))}
+function tab(t){for(const x of["diary","history","editor"]){document.getElementById("tab-"+x).classList.toggle("hidden",x!==t);
+ document.getElementById("nav-"+x).classList.toggle("on",x===t)}
+ if(t==="history")loadHistory(); if(t==="editor")loadPersonal();}
+function moveDay(n){date.setDate(date.getDate()+n);loadDiary()}
+async function loadDiary(){
+ document.getElementById("datelabel").textContent=date.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
+ const d=await api("/api/diary?date="+iso(date)); entries=d.entries; goal=d.goal;
+ if(goal===null){goal=2000;document.getElementById("welcomeSheet").classList.add("open");}
+ render();}
+function setGoalInput(g){document.getElementById("goalInput").value=g}
+async function saveFirstGoal(){const g=+document.getElementById("goalInput").value;
+ if(!g||g<800||g>6000){alert("Inserisci un obiettivo valido (800–6000 kcal)");return}
+ await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:g})});
+ closeSheet("welcomeSheet");loadDiary();}
+function render(){
+ const tot=k=>entries.reduce((s,e)=>s+e[k],0);
+ const kcal=tot("kcal"),p=tot("protein"),c=tot("carbs"),f=tot("fat");
+ document.getElementById("remaining").textContent=fmt(goal-kcal);
+ document.getElementById("goalv").textContent=fmt(goal)+" ✏️";
+ document.getElementById("eatenv").textContent=fmt(kcal);
+ document.getElementById("pv").textContent=fmt(p)+" g";
+ document.getElementById("pv2").textContent=fmt(p)+" g";
+ document.getElementById("cv").textContent=fmt(c)+" g";
+ document.getElementById("fv").textContent=fmt(f)+" g";
+ document.getElementById("ring").style.setProperty("--p",Math.min(100,kcal/goal*100)+"%");
+ const mt=p*4+c*4+f*9||1;
+ document.getElementById("cb").style.width=c*4/mt*100+"%";
+ document.getElementById("pb").style.width=p*4/mt*100+"%";
+ document.getElementById("fb").style.width=f*9/mt*100+"%";
+ document.getElementById("tab-diary").innerHTML=MEALS.map(([key,label])=>{
+  const list=entries.filter(e=>e.meal===key);
+  const sum=list.reduce((s,e)=>s+e.kcal,0);
+  return `<div class="meal"><div class="mealhead"><b>${label}</b><span>${fmt(sum)} kcal</span></div>
+  ${list.length?list.map(e=>`<div class="entry"><div>${e.name}<br><small>${e.brand||""} · ${fmt(e.grams)} g · P ${fmt(e.protein)} C ${fmt(e.carbs)} G ${fmt(e.fat)}</small></div>
+   <div><b>${fmt(e.kcal)}</b> <button onclick="delEntry(${e.id})">✕</button></div></div>`).join(""):'<div class="empty">Nessun alimento</div>'}
+  <button class="add" onclick="openSearch('${key}','${label}')">+ Aggiungi alimento</button></div>`}).join("");}
+async function delEntry(id){await api("/api/diary?id="+id,{method:"DELETE"});loadDiary()}
+async function editGoal(){const g=prompt("Obiettivo giornaliero (kcal)",goal);if(!g)return;
+ await api("/api/goal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({goal:+g})});loadDiary()}
+function openSearch(meal,label){currentMeal=meal;
+ document.getElementById("searchTitle").textContent="Aggiungi a "+label.replace(/^\S+ /,"");
+ document.getElementById("searchSheet").classList.add("open");
+ document.getElementById("q").value="";document.getElementById("results").innerHTML="";
+ setTimeout(()=>document.getElementById("q").focus(),50);}
+function closeSheet(id){document.getElementById(id).classList.remove("open")}
+function debounceSearch(){clearTimeout(timer);timer=setTimeout(doSearch,450)}
+let searchSeq=0;
+async function doSearch(){const q=document.getElementById("q").value.trim(); if(q.length<3)return; const seq=++searchSeq;
+ if(q.length<2){document.getElementById("results").innerHTML="";return}
+ const rows=await api("/api/search?q="+encodeURIComponent(q));
+ if(rows.error){document.getElementById("results").innerHTML='<div class="empty">Errore ricerca: '+rows.error+'</div>';return}
+ document.getElementById("results").innerHTML=rows.length?rows.map((r,i)=>
+  `<div class="result" onclick='pickFood(${JSON.stringify(r).replace(/'/g,"&#39;")})'>
+   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${r.name}</b>
+   ${r.source==="personal"?'<span class="badge">MIO</span>':""}
+   <small>${r.brand||""} · per 100 g · P ${r.protein_100g} C ${r.carbs_100g} G ${r.fat_100g}</small></div>`).join("")
+  :'<div class="empty">Nessun risultato. Crealo nell’editor qui sotto.</div>';}
+function pickFood(r){currentFood=r;closeSheet("searchSheet");
+ document.getElementById("pName").textContent=r.name;
+ document.getElementById("pMeta").textContent=(r.brand||"")+" · "+fmt(r.kcal_100g)+" kcal/100 g";
+ const serving=r.serving_g&&r.serving_g!==100?r.serving_g:null;
+ document.getElementById("presets").innerHTML=[50,100,150,200].map(g=>`<button onclick="setGrams(${g})">${g} g</button>`).join("")
+  +(serving?`<button onclick="setGrams(${serving})">1 porzione (${serving} g)</button>`:"");
+ setGrams(serving||100);
+ document.getElementById("portionSheet").classList.add("open");}
+function setGrams(g){document.getElementById("grams").value=g;calcPortion()}
+function calcPortion(){const g=+document.getElementById("grams").value||0,r=currentFood,k=g/100;
+ document.getElementById("pCalc").innerHTML=`<b>${fmt(r.kcal_100g*k)} kcal</b> · P ${fmt(r.protein_100g*k)} g · C ${fmt(r.carbs_100g*k)} g · G ${fmt(r.fat_100g*k)} g`;}
+async function saveEntry(){const g=+document.getElementById("grams").value||0,r=currentFood,k=g/100;
+ await api("/api/diary",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+  date:iso(date),meal:currentMeal,name:r.name,brand:r.brand,grams:g,
+  kcal:r.kcal_100g*k,protein:r.protein_100g*k,carbs:r.carbs_100g*k,fat:r.fat_100g*k,source:r.source})});
+ closeSheet("portionSheet");loadDiary();}
+async function loadHistory(){const rows=await api("/api/history");
+ document.getElementById("history").innerHTML=rows.length?rows.map(r=>
+  `<div class="hist" onclick="date=new Date('${r.date}T12:00');tab('diary');loadDiary()">
+   <span>${new Date(r.date+"T12:00").toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"long"})}</span>
+   <b>${fmt(r.kcal)} kcal</b></div>`).join(""):'<div class="empty">Ancora nessun giorno registrato.</div>';}
+async function loadPersonal(){const rows=await api("/api/personal");
+ document.getElementById("personal").innerHTML=rows.map(r=>
+  `<div class="result" onclick='openEditor(${JSON.stringify(r).replace(/'/g,"&#39;")})'>
+   <span class="kcal">${fmt(r.kcal_100g)} kcal</span><b>${r.name}</b>
+   <small>${r.brand||""} · P ${r.protein_100g} C ${r.carbs_100g} G ${r.fat_100g} · tocca per modificare</small></div>`).join("");}
+function openEditor(r){const v=(id,val)=>document.getElementById(id).value=val??"";
+ document.getElementById("eTitle").textContent=r?"Modifica alimento":"Nuovo alimento personale";
+ v("eId",r?.id);v("eName",r?.name);v("eBrand",r?.brand);v("eAlias",r?.generic_name);
+ v("eBarcode",r?.barcode);v("eServing",r?.serving_g||100);v("eKcal",r?.kcal_100g);
+ v("eProtein",r?.protein_100g);v("eCarbs",r?.carbs_100g);v("eFat",r?.fat_100g);
+ v("eSugars",r?.sugars_100g);v("eFiber",r?.fiber_100g);v("eSalt",r?.salt_100g);
+ document.getElementById("eDelete").style.display=r?"block":"none";
+ document.getElementById("editorSheet").classList.add("open");}
+async function savePersonal(){const g=id=>document.getElementById(id).value;
+ if(!g("eName")||!g("eKcal")){alert("Nome e calorie sono obbligatori");return}
+ await api("/api/personal",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+  id:g("eId")||null,name:g("eName"),brand:g("eBrand"),alias:g("eAlias"),barcode:g("eBarcode"),
+  serving_g:g("eServing"),kcal:g("eKcal"),protein:g("eProtein")||0,carbs:g("eCarbs")||0,fat:g("eFat")||0,
+  sugars:g("eSugars"),fiber:g("eFiber"),salt:g("eSalt")})});
+ closeSheet("editorSheet");loadPersonal();}
+async function deletePersonal(){if(!confirm("Eliminare questo alimento personale?"))return;
+ await api("/api/personal?id="+document.getElementById("eId").value,{method:"DELETE"});
+ closeSheet("editorSheet");loadPersonal();}
+let calDate=new Date(), calDays=new Set();
+async function openCalendar(){calDate=new Date(date);
+ const rows=await api("/api/history"); calDays=new Set(rows.map(r=>r.date));
+ document.getElementById("calSheet").classList.add("open"); renderCalendar();}
+function moveMonth(n){calDate.setMonth(calDate.getMonth()+n);renderCalendar()}
+function renderCalendar(){
+ const y=calDate.getFullYear(), m=calDate.getMonth();
+ document.getElementById("calTitle").textContent=calDate.toLocaleDateString("it-IT",{month:"long",year:"numeric"});
+ const first=(new Date(y,m,1).getDay()+6)%7, days=new Date(y,m+1,0).getDate();
+ let html="";
+ for(let i=0;i<first;i++)html+="<span></span>";
+ for(let d=1;d<=days;d++){
+  const ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+  const has=calDays.has(ds), sel=ds===iso(date), today=ds===iso(new Date());
+  html+=`<button onclick="pickDay('${ds}')" style="border:${has?"2px solid #35a852":"2px solid transparent"};
+   background:${sel?"#1d7a3a":"transparent"};color:${sel?"#fff":"#17211a"};
+   font-weight:${today||has?"800":"400"};border-radius:50%;width:42px;height:42px;margin:auto;cursor:pointer;font-size:15px">${d}</button>`;}
+ document.getElementById("calGrid").innerHTML=html;}
+function pickDay(ds){date=new Date(ds+"T12:00");closeSheet("calSheet");loadDiary()}
+loadDiary();
+</script></body></html>
