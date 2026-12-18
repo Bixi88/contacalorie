@@ -91,12 +91,28 @@ public class MainActivity extends Activity {
                 public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
             }, stepSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
         } catch (Exception ignored) {}
-        setContentView(w);
+        setContentView(Features.buildRoot(this, w));
         w.loadUrl("file:///android_asset/app.html");
     }
 
     @Override public void onBackPressed() {
+        if (Features.scannerOpen) { Features.closeScanner(this); return; }
         web.evaluateJavascript("goBack()", handled -> { if (!"true".equals(handled)) finish(); });
+    }
+
+    @Override protected void onActivityResult(int req, int result, android.content.Intent data) {
+        super.onActivityResult(req, result, data);
+        Features.onActivityResult(this, req, result, data);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] grants) {
+        super.onRequestPermissionsResult(code, perms, grants);
+        Features.onPermissionResult(this, code, grants);
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (Features.scannerOpen) Features.closeScanner(this);
     }
 
     void openDbs() throws Exception {
@@ -600,6 +616,11 @@ public class MainActivity extends Activity {
             } finally { diary.endTransaction(); }
             return "{\"ok\":true}";
         }
+        if (path.equals("/api/barcode/scan")) return Features.startScan(this);
+        if (path.equals("/api/barcode")) return Features.barcodeLookup(this, param(url, "code"));
+        if (path.equals("/api/photo/start")) return Features.startPhoto(this, param(url, "source"));
+        if (path.equals("/api/groq/key") && method.equals("GET")) return Features.groqKeyStatus(this);
+        if (path.equals("/api/groq/key")) return Features.saveGroqKey(this, d);
         return "{\"error\":\"not found\"}";
     }
 }

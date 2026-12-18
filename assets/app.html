@@ -121,6 +121,10 @@ input{background:#2c2c2e}
 @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 .searchbar input{flex:1;background:transparent;border:0;color:#fff;font-size:17px;outline:none;min-width:0}
 .searchbar input::placeholder{color:#9a9a9e}
+.searchbar .iconbtn{background:none;border:0;color:#fff;width:44px;height:46px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 44px}
+.searchbar .iconbtn svg{width:27px;height:27px}
+.spinner{width:46px;height:46px;margin:8px auto 18px;border-radius:50%;border:4px solid #333336;border-top-color:#2ee66b;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .searchbar .go{background:#2ee66b;border:0;color:#000;width:46px;height:46px;border-radius:50%;font-size:20px;cursor:pointer}
 .empty{color:#9a9a9e;text-align:center;padding:26px 10px;font-size:15px;line-height:1.5}
 .portionname{font-size:19px;font-weight:600;padding-right:10px}
@@ -251,6 +255,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <div id="searchBody"></div>
 </div>
 <div class="searchbar" id="searchbar"><input id="q" placeholder="Cerca alimenti" oninput="debounceSearch()">
+ <button class="iconbtn" onclick="tapPhoto()" aria-label="Foto del pasto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg></button>
+ <button class="iconbtn" onclick="scanBarcode()" aria-label="Codice a barre"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 5h2.2v14H2.5zM6.3 5h1.3v14H6.3zM9.2 5h2.7v14H9.2zM13.5 5h1.2v14h-1.2zM16.3 5h2v14h-2zM19.9 5h1.6v14h-1.6z"/></svg></button>
  <button class="go" onclick="doSearch()">⌕</button></div>
 
 <div class="screen" id="scr-portion">
@@ -293,6 +299,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="menurow" onclick="menuGo('pasti')">Pasti personali <span>›</span></button>
  <button class="menurow" onclick="editGoal()">Obiettivo giornaliero <span id="menuGoal"></span></button>
  <button class="menurow" onclick="editName()">Nome visualizzato <span id="menuName"></span></button>
+ <button class="menurow" onclick="editGroqKey()">Chiave Groq <span id="menuGroq"></span></button>
  <button class="menurow" onclick="editStepsGoal()">Obiettivo passi giornaliero <span id="menuStepsGoal"></span></button>
 </div></div>
 
@@ -360,6 +367,37 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="primary" onclick="saveFirstGoal()">Inizia</button>
 </div></div>
 
+<div class="screen" id="scr-ai">
+ <div class="topbar"><button class="back" onclick="goBack()">‹</button><h1 id="aiTitle"></h1></div>
+ <div class="sect" style="font-size:16px;color:#c7c7cc;font-weight:500;margin-top:0">Alimenti riconosciuti nella foto: controlla grammi e abbinamenti</div>
+ <div id="aiList"></div>
+ <div id="aiTotal" style="text-align:right;font-size:18px;font-weight:600;margin:6px 4px 20px"></div>
+</div>
+<div class="bottombar" id="aiBar"><button onclick="goBack()">Annulla</button><button onclick="saveAi()">Salva tutto</button></div>
+
+<div class="sheet" id="photoSheet"><div class="backdrop" onclick="sheetBackdrop('photoSheet')"></div><div class="panel">
+ <h2>Foto del pasto</h2>
+ <p style="color:#c7c7cc;font-size:15px;line-height:1.5;margin:0 0 6px">L'intelligenza artificiale riconosce gli alimenti e stima i grammi: poi controlli tutto tu prima di salvare.</p>
+ <button class="primary" onclick="startPhoto('camera')">Scatta foto</button>
+ <button class="ghost" onclick="startPhoto('gallery')">Scegli dalla galleria</button>
+</div></div>
+
+<div class="sheet" id="groqSheet"><div class="backdrop" onclick="sheetBackdrop('groqSheet')"></div><div class="panel">
+ <h2>Chiave Groq</h2>
+ <p id="groqStatusText" style="color:#c7c7cc;font-size:15px;line-height:1.5;margin:0"></p>
+ <p style="color:#c7c7cc;font-size:15px;line-height:1.5">Serve per la foto del pasto ed è gratuita: vai su <b>console.groq.com</b>, crea un account, poi API Keys → Create API Key e incollala qui. Resta solo su questo telefono.</p>
+ <label>Chiave API Groq</label>
+ <input id="groqInput" type="password" placeholder="gsk_…" autocomplete="off">
+ <button class="primary" onclick="saveGroqKey()">Salva chiave</button>
+ <button class="ghost" onclick="removeGroqKey()">Rimuovi chiave manuale</button>
+</div></div>
+
+<div class="sheet" id="loadingSheet"><div class="backdrop" onclick="sheetBackdrop('loadingSheet')"></div><div class="panel" style="text-align:center">
+ <div class="spinner"></div>
+ <h2 id="loadingText" style="margin:0">Analizzo la foto…</h2>
+ <p style="color:#9a9a9e;font-size:14px">Può volerci qualche secondo</p>
+</div></div>
+
 <div id="toast"></div>
 
 <script>
@@ -416,7 +454,7 @@ function askCancelClick(){if(!askState)return;
  settleAsk(askState.kind==="text"?null:false);goBack()}
 
 /* ---------- navigazione: un solo array nav ---------- */
-const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet"];
+const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet","photoSheet","groqSheet","loadingSheet"];
 let nav=["home"], exitArmed=false, exitTimer=null;
 let curScreen="home";const scrollPos={};
 const topNav=()=>nav[nav.length-1];
@@ -427,6 +465,7 @@ function renderScreen(name,dir){
  const el=$("scr-"+name);el.classList.add("on","slide"+(dir||"R"));
  $("searchbar").classList.toggle("on",name==="search");
  $("portionBar").classList.toggle("on",name==="portion");
+ $("aiBar").classList.toggle("on",name==="ai");
  if(name==="home")updateGreeting();
  if(name==="meal")renderMeal();
  if(name==="editor")loadPersonal();
@@ -447,12 +486,13 @@ function hideSheetEl(id){const el=$(id);el.classList.remove("open");
   panel.removeEventListener("transitionend",h);clearTimeout(el._hideT);done()});
  clearTimeout(el._hideT);el._hideT=setTimeout(done,400)}
 function openSheet(id){if(topNav()===id)return;nav.push(id);showSheetEl(id)}
-function openMenu(){$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;$("menuStepsGoal").textContent=fmt(stepsGoal);openSheet("menuSheet")}
+function openMenu(){refreshGroqStatus();$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;$("menuStepsGoal").textContent=fmt(stepsGoal);openSheet("menuSheet")}
 function menuGo(name){if(topNav()==="menuSheet"){nav.pop();hideSheetEl("menuSheet")}
  openScreen(name)}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
- settleAsk(askState.kind==="text"?null:false)}
-function sheetBackdrop(id){if(id==="welcomeSheet")return;
+ settleAsk(askState.kind==="text"?null:false);
+ if(id==="loadingSheet")aiBusy=false}
+function sheetBackdrop(id){if(id==="welcomeSheet"||id==="loadingSheet")return;
  if(topNav()===id)goBack()}
 function goBack(){
  const top=topNav();
@@ -771,7 +811,12 @@ async function savePersonal(){const g=id=>$(id).value;
   id:g("eId")||null,name:g("eName"),brand:g("eBrand"),alias:g("eAlias"),barcode:g("eBarcode"),
   serving_g:g("eServing"),kcal:g("eKcal"),protein:g("eProtein")||0,carbs:g("eCarbs")||0,fat:g("eFat")||0,
   sugars:g("eSugars"),fiber:g("eFiber"),salt:g("eSalt")})});
- goBack();if(topNav()==="editor")loadPersonal()}
+ const bc=g("eBarcode").trim();
+ goBack();
+ if(pendingBarcode&&bc===pendingBarcode){pendingBarcode=null;
+  try{const r=await api("/api/barcode?code="+encodeURIComponent(bc));
+   if(r.found){pickFood(r.food);return}}catch(e){}}
+ if(topNav()==="editor")loadPersonal()}
 async function deletePersonal(){
  if(!await askConfirm("Eliminare questo alimento personale?",{okLabel:"Elimina"}))return;
  await api("/api/personal?id="+$("eId").value,{method:"DELETE"});
@@ -861,6 +906,148 @@ async function deletePastoEdit(){
  if(!await askConfirm("Eliminare questo pasto personale?",{okLabel:"Elimina pasto"}))return;
  try{await api("/api/pasti?id="+editPasto.id,{method:"DELETE"})}catch(e){return}
  goBack();toast("Pasto eliminato");loadPastiScreen()}
+
+/* ---------- codice a barre e foto AI (Groq) ---------- */
+let aiItems=[], aiSearchIdx=-1, aiResults=[], aiTimer=null, aiBusy=false;
+let pendingBarcode=null, groqStatus=null;
+async function scanBarcode(){
+ try{await api("/api/barcode/scan",{method:"POST",body:"{}"})}catch(e){}}
+async function onBarcodeScanned(json){
+ const code=JSON.parse(json).code;
+ try{const r=await api("/api/barcode?code="+encodeURIComponent(code));
+  if(r.found){toast("Codice trovato");pickFood(r.food)}
+  else{pendingBarcode=code;
+   toast("Codice "+code+" non in catalogo: crea l'alimento",3600);
+   openEditor(null);$("eBarcode").value=code;}
+ }catch(e){}}
+function onBarcodeError(json){const r=JSON.parse(json);if(r.error)toast(r.error,3600)}
+
+async function refreshGroqStatus(){
+ try{groqStatus=await api("/api/groq/key")}catch(e){groqStatus=null}
+ const lab=$("menuGroq");
+ if(lab)lab.textContent=!groqStatus?"":groqStatus.present
+  ?(groqStatus.source==="manuale"?"Impostata (manuale)":"Impostata"):"Non impostata";
+ const st=$("groqStatusText");
+ if(st)st.textContent=!groqStatus?"":groqStatus.source==="manuale"
+  ?"Chiave manuale impostata su questo telefono (ha la precedenza)."
+  :groqStatus.source==="app"
+  ?"Chiave già inclusa nell'app dal Secret GitHub: non serve inserirla."
+  :"Nessuna chiave impostata.";
+ return groqStatus}
+async function editGroqKey(){
+ if(topNav()==="menuSheet"){nav.pop();hideSheetEl("menuSheet")}
+ await refreshGroqStatus();
+ $("groqInput").value="";
+ openSheet("groqSheet")}
+async function saveGroqKey(){
+ const key=$("groqInput").value.trim();
+ if(!key){toast("Incolla prima la chiave Groq");return}
+ try{await api("/api/groq/key",{method:"POST",body:JSON.stringify({key})})}catch(e){return}
+ $("groqInput").value="";
+ toast("Chiave Groq salvata");refreshGroqStatus();goBack()}
+async function removeGroqKey(){
+ try{await api("/api/groq/key",{method:"POST",body:JSON.stringify({key:""})})}catch(e){return}
+ $("groqInput").value="";
+ toast("Chiave manuale rimossa");refreshGroqStatus()}
+
+async function tapPhoto(){
+ const st=await refreshGroqStatus();
+ if(!st||!st.present){
+  toast("Inserisci prima la chiave Groq gratuita",3200);
+  $("groqInput").value="";openSheet("groqSheet");return}
+ openSheet("photoSheet")}
+async function startPhoto(source){
+ if(topNav()==="photoSheet"){nav.pop();hideSheetEl("photoSheet")}
+ aiBusy=true;
+ $("loadingText").textContent="Analizzo la foto…";
+ openSheet("loadingSheet");
+ try{await api("/api/photo/start?source="+source,{method:"POST",body:"{}"})}
+ catch(e){aiBusy=false;closeLoading()}}
+function closeLoading(){
+ if(topNav()==="loadingSheet"){nav.pop();hideSheetEl("loadingSheet")}}
+async function onPhotoResult(json){
+ if(!aiBusy)return;
+ const r=JSON.parse(json);
+ if(r.error!==undefined){aiBusy=false;closeLoading();
+  if(r.error)toast(r.error,4200);return}
+ $("loadingText").textContent="Abbino gli alimenti…";
+ aiItems=[];
+ for(const it of asArray(r.items)){
+  let food=null;
+  try{const res=await api("/api/search?q="+encodeURIComponent(it.nome));
+   if(res.length)food=normalizeFood(res[0])}catch(e){}
+  aiItems.push({detected:it.nome,grams:+it.grammi||100,food})}
+ aiBusy=false;closeLoading();
+ aiSearchIdx=-1;renderAi();openScreen("ai")}
+function aiKcal(it){return it.food?it.food.kcal_100g*it.grams/100:0}
+function renderAi(){
+ $("aiTitle").textContent=mealLabel(currentMeal);
+ $("aiList").innerHTML=aiItems.length?aiItems.map((it,i)=>`
+  <div class="card" style="padding:16px 18px;margin-bottom:12px">
+   <div style="display:flex;align-items:flex-start;gap:10px">
+    <div style="flex:1;min-width:0">
+     <b style="font-size:17px">${esc(it.detected)}</b>
+     <small style="display:block;color:#9a9a9e;font-size:14px;margin-top:3px">${
+      it.food?esc(it.food.name)+(it.food.brand?" ("+esc(it.food.brand)+")":"")
+             +(it.food.source==="personal"?' <span class="badge">MIO</span>':"")
+             :"Non abbinato: cerca l'alimento o saltalo"}</small>
+    </div>
+    <button class="px" style="background:none;border:0;color:#9a9a9e;font-size:18px;cursor:pointer;padding:6px" onclick="aiRemove(${i})">✕</button>
+   </div>
+   <div style="display:flex;align-items:center;gap:12px;margin-top:12px">
+    <input type="number" inputmode="decimal" value="${Math.round(it.grams)}"
+     style="width:92px;text-align:center;border:0;border-radius:14px;color:#fff;font-size:17px;padding:11px 6px"
+     oninput="aiGrams(${i},this.value)">
+    <span style="color:#c7c7cc">g</span>
+    <span style="flex:1;text-align:right;font-size:16px" id="aiKcal${i}">${it.food?fmt(aiKcal(it))+" kcal":"—"}</span>
+    <button class="chip" style="padding:10px 16px" onclick="aiToggleSearch(${i})">${it.food?"Cambia":"Cerca"}</button>
+   </div>
+   ${aiSearchIdx===i?`<div style="margin-top:12px">
+     <input id="aiQ" placeholder="Cerca alimento" value="${esc(it.detected)}"
+      style="width:100%;border:0;border-radius:14px;color:#fff;font-size:16px;padding:13px" oninput="aiDebounce(${i})">
+     <div id="aiRes"></div></div>`:""}
+  </div>`).join("")
+  :'<div class="empty">Nessun alimento riconosciuto.</div>';
+ updateAiTotal()}
+function updateAiTotal(){
+ const tot=aiItems.reduce((s,it)=>s+aiKcal(it),0);
+ $("aiTotal").textContent="Totale: "+fmt(tot)+" kcal"}
+function aiGrams(i,val){
+ const g=parseFloat(String(val).replace(",","."));
+ aiItems[i].grams=isNaN(g)?0:g;
+ const el=$("aiKcal"+i);
+ if(el)el.textContent=aiItems[i].food?fmt(aiKcal(aiItems[i]))+" kcal":"—";
+ updateAiTotal()}
+function aiRemove(i){aiItems.splice(i,1);aiSearchIdx=-1;renderAi()}
+function aiToggleSearch(i){
+ aiSearchIdx=aiSearchIdx===i?-1:i;renderAi();
+ if(aiSearchIdx===i){const q=$("aiQ");if(q){q.focus();q.select();aiDoSearch(i)}}}
+function aiDebounce(i){clearTimeout(aiTimer);aiTimer=setTimeout(()=>aiDoSearch(i),400)}
+async function aiDoSearch(i){
+ const q=$("aiQ");if(!q)return;
+ const text=q.value.trim();
+ if(text.length<3){$("aiRes").innerHTML="";return}
+ try{aiResults=await api("/api/search?q="+encodeURIComponent(text))}catch(e){return}
+ const box=$("aiRes");if(!box)return;
+ box.innerHTML=aiResults.length?aiResults.slice(0,8).map((r,j)=>{
+  const serv=r.serving_g>0&&r.serving_g<=2000?r.serving_g:100;
+  return`<div class="result compact" onclick="aiPick(${i},${j})"><span class="circ"></span>
+   <div class="ri"><b>${esc(r.name)}</b>${r.source==="personal"?'<span class="badge">MIO</span>':""}
+   <small>${esc(r.brand)} · ${fmt(r.kcal_100g*serv/100)} kcal / ${fmt(serv)} g</small></div></div>`}).join("")
+  :'<div class="empty">Nessun risultato</div>'}
+function aiPick(i,j){
+ aiItems[i].food=normalizeFood(aiResults[j]);
+ aiSearchIdx=-1;renderAi()}
+async function saveAi(){
+ const items=aiItems.filter(it=>it.food&&it.grams>0);
+ if(!items.length){toast("Nessun alimento abbinato da salvare");return}
+ try{for(const it of items){const f=it.food,k=it.grams/100;
+  await api("/api/diary",{method:"POST",body:JSON.stringify({
+   date:iso(date),meal:currentMeal,name:f.name,brand:f.brand,grams:it.grams,
+   kcal:f.kcal_100g*k,protein:f.protein_100g*k,carbs:f.carbs_100g*k,
+   fat:f.fat_100g*k,source:f.source||"foto"})})}
+ }catch(e){return}
+ toast("Alimenti aggiunti");popTo("meal");loadDiary()}
 
 /* ---------- calendario ---------- */
 let calDate=new Date(), calDays=new Set();
