@@ -70,8 +70,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(0xFF1D7A3A);
-        getWindow().setNavigationBarColor(0xFFFFFFFF);
+        getWindow().setStatusBarColor(0xFF000000);
+        getWindow().setNavigationBarColor(0xFF000000);
         try { openDbs(); } catch (Exception e) { throw new RuntimeException(e); }
         WebView w = new WebView(this);
         WebSettings s = w.getSettings();
