@@ -94,6 +94,8 @@ public class MainActivity extends Activity {
         diary.execSQL("CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY,date TEXT,meal TEXT,name TEXT,brand TEXT,grams REAL,kcal REAL,protein REAL,carbs REAL,fat REAL,source TEXT)");
         diary.execSQL("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)");
         diary.execSQL("CREATE TABLE IF NOT EXISTS personal(id INTEGER PRIMARY KEY,barcode TEXT,name TEXT NOT NULL,brand TEXT,generic_name TEXT,serving_g REAL,kcal_100g REAL NOT NULL,protein_100g REAL NOT NULL,carbs_100g REAL NOT NULL,fat_100g REAL NOT NULL,sugars_100g REAL,fiber_100g REAL,salt_100g REAL)");
+        diary.execSQL("CREATE TABLE IF NOT EXISTS meals(id INTEGER PRIMARY KEY, name TEXT NOT NULL)");
+        diary.execSQL("CREATE TABLE IF NOT EXISTS meal_items(id INTEGER PRIMARY KEY, meal_id INTEGER, name TEXT, brand TEXT, grams REAL, kcal REAL, protein REAL, carbs REAL, fat REAL, source TEXT)");
         // Aggiornamento da una versione precedente: gli alimenti personali stanno ancora
         // nel vecchio catalog.db, vanno portati in diary.db prima di sostituirlo.
         File oldCat = new File(getFilesDir(), "catalog.db");
@@ -400,6 +402,82 @@ public class MainActivity extends Activity {
         }
         if (path.equals("/api/personal") && method.equals("DELETE")) {
             diary.delete("personal", "id=?", new String[]{param(url, "id")});
+            return "{\"ok\":true}";
+        }
+        if (path.equals("/api/frequent") && method.equals("GET")) {
+            JSONArray arr = new JSONArray();
+            String meal = param(url, "meal");
+            // "Ultima riga" = data piu' recente, a parita' di data l'id piu' alto.
+            Cursor c = diary.rawQuery(
+                "SELECT e.name,e.brand,e.source,a.cnt AS count,e.grams AS last_grams,e.grams AS serving_g,"
+                + "e.kcal*100.0/e.grams AS kcal_100g,e.protein*100.0/e.grams AS protein_100g,"
+                + "e.carbs*100.0/e.grams AS carbs_100g,e.fat*100.0/e.grams AS fat_100g"
+                + " FROM (SELECT name,brand,COUNT(*) cnt,MAX(date) last_date,"
+                + "(SELECT id FROM entries e2 WHERE e2.meal=? AND e2.grams>0 AND e2.name IS entries.name"
+                + " AND e2.brand IS entries.brand ORDER BY e2.date DESC,e2.id DESC LIMIT 1) last_id"
+                + " FROM entries WHERE meal=? AND grams>0 GROUP BY name,brand) a"
+                + " JOIN entries e ON e.id=a.last_id"
+                + " ORDER BY a.cnt DESC,a.last_date DESC,e.id DESC LIMIT 15",
+                new String[]{meal, meal});
+            while (c.moveToNext()) arr.put(rowJson(c)); c.close();
+            return arr.toString();
+        }
+        if (path.equals("/api/pasti") && method.equals("GET")) {
+            JSONArray arr = new JSONArray();
+            Cursor c = diary.rawQuery("SELECT id,name FROM meals ORDER BY id", null);
+            while (c.moveToNext()) {
+                JSONObject o = rowJson(c);
+                JSONArray items = new JSONArray();
+                Cursor it = diary.rawQuery("SELECT id,name,brand,grams,kcal,protein,carbs,fat,source FROM meal_items WHERE meal_id=? ORDER BY id",
+                    new String[]{String.valueOf(o.getLong("id"))});
+                while (it.moveToNext()) items.put(rowJson(it)); it.close();
+                o.put("items", items);
+                arr.put(o);
+            }
+            c.close();
+            return arr.toString();
+        }
+        if (path.equals("/api/pasti") && method.equals("POST")) {
+            String name = d.getString("name").trim();
+            if (name.isEmpty()) throw new IllegalArgumentException("Manca il nome");
+            JSONArray items = d.optJSONArray("items");
+            if (items == null) items = new JSONArray();
+            long mealId;
+            diary.beginTransaction();
+            try {
+                ContentValues v = new ContentValues();
+                v.put("name", name);
+                if (!d.isNull("id") && d.optLong("id") > 0) {
+                    mealId = d.getLong("id");
+                    if (diary.update("meals", v, "id=?", new String[]{String.valueOf(mealId)}) <= 0)
+                        throw new IOException("Salvataggio non riuscito");
+                    diary.delete("meal_items", "meal_id=?", new String[]{String.valueOf(mealId)});
+                } else {
+                    mealId = diary.insert("meals", null, v);
+                    if (mealId <= 0) throw new IOException("Salvataggio non riuscito");
+                }
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject item = items.getJSONObject(i);
+                    ContentValues iv = new ContentValues();
+                    iv.put("meal_id", mealId);
+                    iv.put("name", item.optString("name")); iv.put("brand", item.optString("brand"));
+                    iv.put("grams", item.optDouble("grams", 0)); iv.put("kcal", item.optDouble("kcal", 0));
+                    iv.put("protein", item.optDouble("protein", 0)); iv.put("carbs", item.optDouble("carbs", 0));
+                    iv.put("fat", item.optDouble("fat", 0)); iv.put("source", item.optString("source"));
+                    if (diary.insert("meal_items", null, iv) < 0)
+                        throw new IOException("Salvataggio non riuscito");
+                }
+                diary.setTransactionSuccessful();
+            } finally { diary.endTransaction(); }
+            return new JSONObject().put("ok", true).put("id", mealId).toString();
+        }
+        if (path.equals("/api/pasti") && method.equals("DELETE")) {
+            diary.beginTransaction();
+            try {
+                diary.delete("meal_items", "meal_id=?", new String[]{param(url, "id")});
+                diary.delete("meals", "id=?", new String[]{param(url, "id")});
+                diary.setTransactionSuccessful();
+            } finally { diary.endTransaction(); }
             return "{\"ok\":true}";
         }
         return "{\"error\":\"not found\"}";
