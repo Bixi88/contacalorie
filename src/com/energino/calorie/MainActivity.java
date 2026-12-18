@@ -616,11 +616,54 @@ public class MainActivity extends Activity {
             } finally { diary.endTransaction(); }
             return "{\"ok\":true}";
         }
+
+        if (path.equals("/api/onboarding") && method.equals("GET")) {
+            boolean done = "1".equals(setting("onboarding_done", ""));
+            String existingGoal = setting("goal", "");
+            // Utenti gia' configurati prima dell'onboarding: non bloccarli.
+            if (!done && !existingGoal.isEmpty()) { putSetting("onboarding_done", "1"); done = true; }
+            JSONObject o = new JSONObject();
+            o.put("done", done);
+            o.put("name", setting("display_name", ""));
+            o.put("stepsGoal", Long.parseLong(setting("steps_goal", "6000")));
+            if (!existingGoal.isEmpty()) o.put("goal", Double.parseDouble(existingGoal));
+            return o.toString();
+        }
+        if (path.equals("/api/onboarding")) {
+            String name = d.optString("name", "").trim();
+            double goal = d.optDouble("goal", 0);
+            long steps = d.optLong("stepsGoal", 0);
+            if (name.isEmpty() || name.length() > 40) throw new IllegalArgumentException("Nome non valido");
+            if (goal < 800 || goal > 6000) throw new IllegalArgumentException("Obiettivo non valido");
+            if (steps < 100 || steps > 100000) throw new IllegalArgumentException("Obiettivo passi non valido");
+            putSetting("display_name", name);
+            putSetting("goal", String.valueOf(goal));
+            putSetting("steps_goal", String.valueOf(steps));
+            putSetting("onboarding_done", "1");
+            return "{\"ok\":true}";
+        }
+        if (path.equals("/api/permissions")) {
+            runOnUiThread(() -> {
+                try {
+                    java.util.List<String> perms = new java.util.ArrayList<>();
+                    if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        perms.add(android.Manifest.permission.CAMERA);
+                    if (android.os.Build.VERSION.SDK_INT >= 29
+                            && checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        perms.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
+                    if (android.os.Build.VERSION.SDK_INT >= 34 && !stepsPermissionGranted())
+                        perms.add(android.health.connect.HealthPermissions.READ_STEPS);
+                    if (!perms.isEmpty())
+                        requestPermissions(perms.toArray(new String[0]), 79);
+                } catch (Exception ignored) {}
+            });
+            return "{\"ok\":true}";
+        }
         if (path.equals("/api/barcode/scan")) return Features.startScan(this);
         if (path.equals("/api/barcode")) return Features.barcodeLookup(this, param(url, "code"));
         if (path.equals("/api/photo/start")) return Features.startPhoto(this, param(url, "source"));
-        if (path.equals("/api/groq/key") && method.equals("GET")) return Features.groqKeyStatus(this);
-        if (path.equals("/api/groq/key")) return Features.saveGroqKey(this, d);
         return "{\"error\":\"not found\"}";
     }
 }

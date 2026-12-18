@@ -301,7 +301,6 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="menurow" onclick="menuGo('pasti')"><span class="mlabel">Pasti personali</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="editGoal()"><span class="mlabel">Obiettivo giornaliero</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="editName()"><span class="mlabel">Nome visualizzato</span><span class="mchev">›</span></button>
- <button class="menurow" onclick="editGroqKey()"><span class="mlabel">Chiave Groq</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="editStepsGoal()"><span class="mlabel">Obiettivo passi giornaliero</span><span class="mchev">›</span></button>
 </div></div>
 
@@ -361,11 +360,15 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 </div></div>
 
 <div class="sheet" id="welcomeSheet"><div class="backdrop" onclick="sheetBackdrop('welcomeSheet')"></div><div class="panel">
- <h2>Benvenuto, Fabrizio!</h2>
- <p style="color:#c7c7cc">Scegli il tuo obiettivo calorico giornaliero. Potrai cambiarlo quando vuoi toccando l'obiettivo nella home.</p>
+ <h2>Benvenuto!</h2>
+ <p style="color:#c7c7cc;line-height:1.5">Prima configurazione: nome, obiettivi e accessi per fotocamera e passi. Potrai cambiare tutto dal menu tre puntini.</p>
+ <label>Nome visualizzato</label><input id="onbName" placeholder="Il tuo nome" autocomplete="name">
+ <label>Obiettivo calorie (kcal al giorno)</label>
  <div class="presets" id="goalPresets"></div>
- <label>Obiettivo (kcal al giorno)</label>
  <input id="goalInput" type="number" inputmode="numeric" placeholder="Es. 2100" style="text-align:center;font-size:22px">
+ <label>Obiettivo passi giornaliero</label>
+ <input id="onbSteps" type="number" inputmode="numeric" value="6000" style="text-align:center;font-size:22px">
+ <button class="ghost" onclick="requestAllPermissions()">Concedi accessi fotocamera e passi</button>
  <button class="primary" onclick="saveFirstGoal()">Inizia</button>
 </div></div>
 
@@ -382,16 +385,6 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <p style="color:#c7c7cc;font-size:15px;line-height:1.5;margin:0 0 6px">L'intelligenza artificiale riconosce gli alimenti e stima i grammi: poi controlli tutto tu prima di salvare.</p>
  <button class="primary" onclick="startPhoto('camera')">Scatta foto</button>
  <button class="ghost" onclick="startPhoto('gallery')">Scegli dalla galleria</button>
-</div></div>
-
-<div class="sheet" id="groqSheet"><div class="backdrop" onclick="sheetBackdrop('groqSheet')"></div><div class="panel">
- <h2>Chiave Groq</h2>
- <p id="groqStatusText" style="color:#c7c7cc;font-size:15px;line-height:1.5;margin:0"></p>
- <p style="color:#c7c7cc;font-size:15px;line-height:1.5">Serve per la foto del pasto ed è gratuita: vai su <b>console.groq.com</b>, crea un account, poi API Keys → Create API Key e incollala qui. Resta solo su questo telefono.</p>
- <label>Chiave API Groq</label>
- <input id="groqInput" type="password" placeholder="gsk_…" autocomplete="off">
- <button class="primary" onclick="saveGroqKey()">Salva chiave</button>
- <button class="ghost" onclick="removeGroqKey()">Rimuovi chiave manuale</button>
 </div></div>
 
 <div class="sheet" id="loadingSheet"><div class="backdrop" onclick="sheetBackdrop('loadingSheet')"></div><div class="panel" style="text-align:center">
@@ -444,11 +437,14 @@ function askText(title,initial,opts){opts=opts||{};return new Promise(resolve=>{
  askState={resolve,kind:"text",settled:false};
  $("askTitle").textContent=title;
  $("askText").style.display="none";
- const inp=$("askInput");inp.style.display="block";inp.value=initial??"";
+ const inp=$("askInput");inp.style.display="block";
  inp.type=opts.inputType||"text";inp.inputMode=opts.inputMode||"";
+ inp.value=initial??"";
  $("askOk").textContent=opts.okLabel||"Salva";
  openSheet("askSheet");
- setTimeout(()=>{if(topNav()==="askSheet"){inp.focus();inp.select()}},340);})}
+ setTimeout(()=>{if(topNav()==="askSheet"){inp.focus();
+   if(opts.noSelect){const n=inp.value.length;try{inp.setSelectionRange(n,n)}catch(e){}}
+   else inp.select()}},340);})}
 function settleAsk(value){if(askState&&!askState.settled){askState.settled=true;askState.resolve(value)}}
 function askOkClick(){if(!askState)return;
  settleAsk(askState.kind==="text"?$("askInput").value:true);goBack()}
@@ -456,7 +452,7 @@ function askCancelClick(){if(!askState)return;
  settleAsk(askState.kind==="text"?null:false);goBack()}
 
 /* ---------- navigazione: un solo array nav ---------- */
-const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet","photoSheet","groqSheet","loadingSheet"];
+const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet","photoSheet","loadingSheet"];
 let nav=["home"], exitArmed=false, exitTimer=null;
 let curScreen="home";const scrollPos={};
 const topNav=()=>nav[nav.length-1];
@@ -532,7 +528,9 @@ async function loadDiary(){
   date.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"");
  const d=await api("/api/diary?date="+iso(date));entries=d.entries;goal=d.goal;
  try{const n=await api("/api/name");if(n.name){displayName=n.name;$("greetName").textContent=n.name}}catch(e){}
- if(goal===null){goal=2000;openSheet("welcomeSheet")}
+ if(goal===null){goal=2000;try{const o=await api("/api/onboarding");
+   if(!o.done){$("onbName").value=o.name||"";$("onbSteps").value=o.stepsGoal||6000;
+    if(o.goal)$("goalInput").value=o.goal;openSheet("welcomeSheet")}}catch(e){openSheet("welcomeSheet")}}
  render();loadSteps()}
 
 let stepsGoal=6000;
@@ -549,7 +547,7 @@ async function loadSteps(){
  }catch(e){}
 }
 async function editStepsGoal(){
- const t=await askText("Obiettivo passi giornaliero",stepsGoal,{inputType:"number",inputMode:"numeric"});
+ const t=await askText("Obiettivo passi giornaliero",stepsGoal,{inputType:"number",inputMode:"numeric",noSelect:true});
  if(t===null)return;
  const g=parseInt(String(t).replace(/\D/g,""),10);
  if(!g||g<100||g>100000){toast("Obiettivo passi non valido");return}
@@ -608,11 +606,13 @@ function render(){
  if(topNav()==="meal")renderMeal();
 }
 async function delEntry(id){await api("/api/diary?id="+id,{method:"DELETE"});loadDiary()}
-async function editGoal(){const t=await askText("Obiettivo giornaliero (kcal)",goal,{inputType:"number",inputMode:"numeric"});
+async function editGoal(){const t=await askText("Obiettivo giornaliero (kcal)",goal,{inputType:"number",inputMode:"numeric",noSelect:true});
  if(t===null)return;
  const g=parseGoal(t);if(!g){toast("Inserisci un obiettivo valido (800–6000 kcal)");return}
  await api("/api/goal",{method:"POST",body:JSON.stringify({goal:g})});loadDiary()}
-async function editName(){const t=await askText("Nome visualizzato",displayName);
+async function editName(){
+ try{const n=await api("/api/name");if(n.name){displayName=n.name;$("greetName").textContent=n.name}}catch(e){}
+ const t=await askText("Nome visualizzato",displayName,{noSelect:true});
  if(t===null)return;
  const name=t.trim();
  if(!name||name.length>40){toast("Inserisci un nome valido");return}
@@ -621,9 +621,18 @@ async function editName(){const t=await askText("Nome visualizzato",displayName)
  toast("Nome aggiornato")}
 $("goalPresets").innerHTML=[1600,1800,2000,2200,2500]
  .map(g=>`<button onclick="document.getElementById('goalInput').value=${g}">${fmt(g)}</button>`).join("");
+async function requestAllPermissions(){
+ try{await api("/api/permissions",{method:"POST",body:"{}"});
+  toast("Concedi gli accessi richiesti da Android",3200)}catch(e){}}
 async function saveFirstGoal(){const g=parseGoal($("goalInput").value);
+ const name=$("onbName").value.trim();
+ const steps=parseInt(String($("onbSteps").value).replace(/\D/g,""),10);
+ if(!name||name.length>40){toast("Inserisci il nome visualizzato");return}
  if(!g){toast("Inserisci un obiettivo valido (800–6000 kcal)");return}
- await api("/api/goal",{method:"POST",body:JSON.stringify({goal:g})});
+ if(!steps||steps<100||steps>100000){toast("Inserisci un obiettivo passi valido");return}
+ await requestAllPermissions();
+ await api("/api/onboarding",{method:"POST",body:JSON.stringify({name,goal:g,stepsGoal:steps})});
+ displayName=name;$("greetName").textContent=name;stepsGoal=steps;
  if(topNav()==="welcomeSheet"){nav.pop();hideSheetEl("welcomeSheet")}
  loadDiary()}
 
@@ -945,7 +954,7 @@ function aiOutsideTap(ev){
  if(curScreen!=="ai"||!aiEditing())return;
  if(ev.target.closest&&ev.target.closest("input,button,.result"))return;
  closeAiEditing()}
-let pendingBarcode=null, groqStatus=null;
+let pendingBarcode=null;
 async function scanBarcode(){
  try{await api("/api/barcode/scan",{method:"POST",body:"{}"})}catch(e){}}
 async function onBarcodeScanned(json){
@@ -958,37 +967,7 @@ async function onBarcodeScanned(json){
  }catch(e){}}
 function onBarcodeError(json){const r=JSON.parse(json);if(r.error)toast(r.error,3600)}
 
-async function refreshGroqStatus(){
- try{groqStatus=await api("/api/groq/key")}catch(e){groqStatus=null}
- const st=$("groqStatusText");
- if(st)st.textContent=!groqStatus?"":groqStatus.source==="manuale"
-  ?"Chiave manuale impostata su questo telefono (ha la precedenza)."
-  :groqStatus.source==="app"
-  ?"Chiave già inclusa nell'app dal Secret GitHub: non serve inserirla."
-  :"Nessuna chiave impostata.";
- return groqStatus}
-async function editGroqKey(){
- if(topNav()==="menuSheet")hideSheetEl("menuSheet"); /* menu resta in nav */
- await refreshGroqStatus();
- $("groqInput").value="";
- openSheet("groqSheet")}
-async function saveGroqKey(){
- const key=$("groqInput").value.trim();
- if(!key){toast("Incolla prima la chiave Groq");return}
- try{await api("/api/groq/key",{method:"POST",body:JSON.stringify({key})})}catch(e){return}
- $("groqInput").value="";
- toast("Chiave Groq salvata");refreshGroqStatus();goBack()}
-async function removeGroqKey(){
- try{await api("/api/groq/key",{method:"POST",body:JSON.stringify({key:""})})}catch(e){return}
- $("groqInput").value="";
- toast("Chiave manuale rimossa");refreshGroqStatus()}
-
-async function tapPhoto(){
- const st=await refreshGroqStatus();
- if(!st||!st.present){
-  toast("Inserisci prima la chiave Groq gratuita",3200);
-  $("groqInput").value="";openSheet("groqSheet");return}
- openSheet("photoSheet")}
+async function tapPhoto(){openSheet("photoSheet")}
 async function startPhoto(source){
  if(topNav()==="photoSheet"){nav.pop();hideSheetEl("photoSheet")}
  aiBusy=true;

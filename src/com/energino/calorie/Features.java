@@ -73,8 +73,7 @@ import java.util.Properties;
 
 // Codice a barre (Camera2 + ZXing) e foto pasto con Groq Qwen vision.
 // La chiave Groq arriva dal Secret GitHub GROQ_API_KEY iniettato in build
-// nell'asset generato groq.properties (mai nel repo), oppure da quella
-// inserita a mano nell'app (diary.db), che ha la precedenza.
+// nell'asset generato groq.properties (mai nel repo).
 public class Features {
     static final int REQ_CAMERA_PERM = 78, REQ_PHOTO_CAMERA = 81, REQ_PHOTO_GALLERY = 82;
     static final String GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -116,23 +115,7 @@ public class Features {
         } catch (Exception ignored) {}
         return configKey;
     }
-    static String manualKey(MainActivity a) { return a.setting("groq_key", "").trim(); }
-    static String resolveKey(MainActivity a) {
-        String m = manualKey(a);
-        return !m.isEmpty() ? m : configKey(a);
-    }
-    static String groqKeyStatus(MainActivity a) throws Exception {
-        JSONObject o = new JSONObject();
-        boolean manual = !manualKey(a).isEmpty(), config = !configKey(a).isEmpty();
-        o.put("present", manual || config);
-        o.put("manual", manual);
-        o.put("source", manual ? "manuale" : config ? "app" : JSONObject.NULL);
-        return o.toString();
-    }
-    static String saveGroqKey(MainActivity a, JSONObject d) throws Exception {
-        a.putSetting("groq_key", d.optString("key", "").trim());
-        return groqKeyStatus(a);
-    }
+    static String resolveKey(MainActivity a) { return configKey(a); }
 
     // ---------- lookup codice a barre ----------
     static String barcodeLookup(MainActivity a, String code) throws Exception {
@@ -836,7 +819,7 @@ public class Features {
             in.close();
         }
         if (status == 401 || status == 403)
-            throw new Exception("Chiave Groq non valida: controllala nel menu (tre puntini)");
+            throw new Exception("Foto AI non disponibile: chiave Groq non valida");
         if (status == 429)
             throw new Exception("Limite gratuito Groq raggiunto per ora: riprova piu' tardi");
         if (status < 200 || status >= 300)
