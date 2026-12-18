@@ -73,7 +73,9 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF000000);
         getWindow().setNavigationBarColor(0xFF000000);
         try { openDbs(); } catch (Exception e) { throw new RuntimeException(e); }
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
         WebView w = new WebView(this);
+        w.setBackgroundColor(0xFF000000);
         WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         // Senza WebChromeClient alert(), confirm() e prompt() non vengono mostrati
@@ -356,6 +358,21 @@ public class MainActivity extends Activity {
             v.put("k", "goal"); v.put("v", String.valueOf(d.getDouble("goal")));
             double goal = d.getDouble("goal");
             if (goal < 800 || goal > 6000) throw new IllegalArgumentException("Obiettivo non valido");
+            diary.insertWithOnConflict("settings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            return "{\"ok\":true}";
+        }
+        if (path.equals("/api/name") && method.equals("GET")) {
+            Cursor c = diary.rawQuery("SELECT v FROM settings WHERE k='display_name'", null);
+            String name = c.moveToFirst() ? c.getString(0) : "Fabrizio";
+            c.close();
+            return new JSONObject().put("name", name).toString();
+        }
+        if (path.equals("/api/name")) {
+            String name = d.optString("name", "").trim();
+            if (name.isEmpty() || name.length() > 40)
+                throw new IllegalArgumentException("Nome non valido");
+            ContentValues v = new ContentValues();
+            v.put("k", "display_name"); v.put("v", name);
             diary.insertWithOnConflict("settings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
             return "{\"ok\":true}";
         }

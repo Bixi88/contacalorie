@@ -1,9 +1,13 @@
 <!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark">
 <title>Energino Calorie</title><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#000;color:#fff;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:hidden}
-.screen{display:none;min-height:100vh;padding:14px 16px 110px}
+html{background:#000;color-scheme:dark}
+body{margin:0;background:#000;min-height:100vh;color:#fff;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:hidden}
+.screen{display:none;min-height:100vh;padding:14px 16px 110px;background:#000}
+input,button,select,textarea{color-scheme:dark;font-family:inherit}
+input{background:#2c2c2e}
 .screen.on{display:block}
 .screen.slideR{animation:slideR .28s cubic-bezier(.25,.8,.3,1);will-change:transform,opacity}
 .screen.slideL{animation:slideL .28s cubic-bezier(.25,.8,.3,1);will-change:transform,opacity}
@@ -16,8 +20,8 @@ body{margin:0;background:#000;color:#fff;font-family:Roboto,"Segoe UI",system-ui
 .greet{flex:1}
 .greet h1{font-size:25px;margin:0;font-weight:700}
 .greet small{display:block;color:#c7c7cc;font-size:15px;margin-top:2px}
-.datebar{display:flex;align-items:center;gap:10px;margin:2px 0 16px}
-.datebar .arr{background:none;border:0;color:#9a9a9e;font-size:24px;cursor:pointer;padding:6px}
+.datebar{display:flex;align-items:center;gap:2px;margin:2px 0 16px}
+.datebar .arr{background:none;border:0;color:#9a9a9e;font-size:26px;cursor:pointer;padding:10px 16px;min-width:60px;min-height:58px;flex:0 0 60px}
 .datepill{flex:1;background:#2c2c2e;border:0;color:#fff;border-radius:999px;padding:15px;font-size:17px;cursor:pointer}
 .card{background:#1c1c1e;border-radius:26px;padding:22px;margin-bottom:16px}
 .kcalrow{display:flex;justify-content:space-between;align-items:flex-start}
@@ -81,8 +85,9 @@ body{margin:0;background:#000;color:#fff;font-family:Roboto,"Segoe UI",system-ui
 .donebtn{background:#2c2c2e;border:0;color:#fff;border-radius:999px;padding:17px 64px;font-size:18px;cursor:pointer}
 .filtercard{background:#1c1c1e;border-radius:26px;padding:20px;margin-bottom:16px}
 .filtercard .fh{color:#c7c7cc;font-size:15px;margin-bottom:14px}
-.chips{display:flex;flex-wrap:wrap;gap:10px}
-.chip{background:transparent;border:1.5px solid #4a4a4e;color:#fff;border-radius:999px;padding:11px 18px;font-size:15px;cursor:pointer}
+.chips{display:flex;flex-direction:column;gap:10px}
+.chiprow{display:flex;gap:10px}
+.chip{background:transparent;border:1.5px solid #4a4a4e;color:#fff;border-radius:999px;padding:11px 8px;font-size:14.5px;cursor:pointer;white-space:nowrap;text-align:center;min-width:0}
 .chip.on{background:#2c2c2e;border-color:#fff}
 .recentcard{background:#1c1c1e;border-radius:26px;padding:20px;margin-bottom:16px}
 .recentcard .rh{display:flex;justify-content:space-between;color:#c7c7cc;font-size:15px;margin-bottom:14px}
@@ -103,7 +108,7 @@ body{margin:0;background:#000;color:#fff;font-family:Roboto,"Segoe UI",system-ui
 .searchbar{position:fixed;left:16px;right:16px;bottom:26px;background:#2c2c2e;border-radius:999px;display:none;align-items:center;padding:6px 8px 6px 22px;z-index:30;box-shadow:0 6px 24px #000c}
 .searchbar.on{display:flex;animation:up .3s ease}
 @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
-.searchbar input{flex:1;background:none;border:0;color:#fff;font-size:17px;outline:none;min-width:0}
+.searchbar input{flex:1;background:transparent;border:0;color:#fff;font-size:17px;outline:none;min-width:0}
 .searchbar input::placeholder{color:#9a9a9e}
 .searchbar .go{background:#2ee66b;border:0;color:#000;width:46px;height:46px;border-radius:50%;font-size:20px;cursor:pointer}
 .empty{color:#9a9a9e;text-align:center;padding:26px 10px;font-size:15px;line-height:1.5}
@@ -112,6 +117,7 @@ body{margin:0;background:#000;color:#fff;font-family:Roboto,"Segoe UI",system-ui
 .qtybox{text-align:center;margin:26px 0 4px}
 .qtybubble{display:inline-block;background:#3a3a3c;border-radius:10px;padding:8px 22px;font-size:26px;position:relative}
 .qtybubble:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:#3a3a3c;border-bottom:0}
+#portionDrag{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;padding:6px 0 2px}
 .rulerwrap{position:relative;margin:22px -6px 0;overflow:hidden}
 .ruler{display:flex;align-items:flex-end;height:64px;cursor:grab;touch-action:none;user-select:none;will-change:transform}
 .tick{flex:0 0 14px;text-align:center;color:#9a9a9e;font-size:15px;position:relative;height:64px}
@@ -159,6 +165,9 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 .calday.has{border-color:#2ee66b}
 .calday.today{box-shadow:inset 0 0 0 1.5px #fff}
 .calday.sel{background:#fff;color:#000;font-weight:700}
+#menuSheet .panel{left:auto;right:0;top:0;bottom:0;width:min(84vw,350px);max-height:none;
+ border-radius:28px 0 0 28px;transform:translateX(100%)}
+#menuSheet.open .panel{transform:translateX(0)}
 .menurow{display:flex;justify-content:space-between;align-items:center;width:100%;background:#1c1c1e;border:0;color:#fff;border-radius:22px;padding:20px;font-size:17px;margin-bottom:12px;cursor:pointer;text-align:left}
 .pastoitem{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #2c2c2e}
 .pastoitem .pi{flex:1;min-width:0}
@@ -174,8 +183,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 </style></head><body>
 
 <div class="screen on" id="scr-home">
- <div class="topbar"><div class="greet"><h1 id="greet">Buongiorno</h1><small>Fabrizio</small></div>
-  <button class="dots" onclick="openScreen('menu')">⋮</button></div>
+ <div class="topbar"><div class="greet"><h1 id="greet">Buongiorno</h1><small id="greetName">Fabrizio</small></div>
+  <button class="dots" onclick="openMenu()">⋮</button></div>
  <div class="datebar"><button class="arr" onclick="moveDay(-1)">‹</button>
   <button class="datepill" id="datelabel" onclick="openCalendar()"></button>
   <button class="arr" onclick="moveDay(1)">›</button></div>
@@ -228,8 +237,10 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <div class="topbar"><button class="back" onclick="goBack()">‹</button><h1>Dimensioni porzione</h1></div>
  <div class="card">
   <div class="portionname" id="pName"></div><div class="portionkcal" id="pKcal"></div>
+  <div id="portionDrag">
   <div class="qtybox"><span class="qtybubble" id="qtyVal">100</span></div>
   <div class="rulerwrap"><div class="rulerline"></div><div class="ruler" id="ruler"></div><div class="rulermark"></div></div>
+  </div>
   <button class="unitbtn" onclick="toggleUnit()"><span id="unitLab">g</span> <small>▾</small></button>
   <div class="hint">Seleziona unità e imposta quantità.</div>
   <div class="presets" id="presets" style="justify-content:center"></div>
@@ -256,12 +267,13 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 </div>
 <div class="bottombar" id="portionBar"><button onclick="goBack()">Annulla</button><button onclick="saveEntry()">Salva</button></div>
 
-<div class="screen" id="scr-menu">
- <div class="topbar"><button class="back" onclick="goBack()">‹</button><h1>Energino Calorie</h1></div>
- <button class="menurow" onclick="openScreen('editor')">Alimenti personali <span>›</span></button>
- <button class="menurow" onclick="openScreen('pasti')">Pasti personali <span>›</span></button>
+<div class="sheet" id="menuSheet"><div class="backdrop" onclick="sheetBackdrop('menuSheet')"></div><div class="panel">
+ <h2>Energino Calorie</h2>
+ <button class="menurow" onclick="menuGo('editor')">Alimenti personali <span>›</span></button>
+ <button class="menurow" onclick="menuGo('pasti')">Pasti personali <span>›</span></button>
  <button class="menurow" onclick="editGoal()">Obiettivo giornaliero <span id="menuGoal"></span></button>
-</div>
+ <button class="menurow" onclick="editName()">Nome visualizzato <span id="menuName"></span></button>
+</div></div>
 
 <div class="screen" id="scr-editor">
  <div class="topbar"><button class="back" onclick="goBack()">‹</button><h1>Alimenti personali</h1></div>
@@ -339,7 +351,7 @@ const MEAL_ICONS={
  cena:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.6 14.2A8.8 8.8 0 1 1 9.8 3.4a7.2 7.2 0 1 0 10.8 10.8z"/></svg>',
  spuntini:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="9" r="3.6" fill="currentColor" stroke="none"/><path d="M9 2.6v2M2.6 9h2M4.5 4.5l1.4 1.4M13.5 4.5l-1.4 1.4"/>'+APPLE+'</svg>',
  spuntino_serale:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.8 11.6A7.4 7.4 0 1 1 6.7 2.5a6 6 0 1 0 9.1 9.1z"/>'+APPLE+'</svg>'};
-let date=new Date(), entries=[], goal=2000, currentMeal="pranzo", currentFood=null, timer=null;
+let date=new Date(), entries=[], goal=2000, displayName="Fabrizio", currentMeal="pranzo", currentFood=null, timer=null;
 let found=[], mine=[], freq=[], pastiList=[], chip="recenti";
 let qty=100, unit="g", servingG=100;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -383,22 +395,27 @@ function askCancelClick(){if(!askState)return;
  settleAsk(askState.kind==="text"?null:false);goBack()}
 
 /* ---------- navigazione: un solo array nav ---------- */
-const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet"];
+const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet"];
 let nav=["home"], exitArmed=false, exitTimer=null;
+let curScreen="home";const scrollPos={};
 const topNav=()=>nav[nav.length-1];
 function renderScreen(name,dir){
+ if(curScreen&&curScreen!==name)scrollPos[curScreen]=window.scrollY;
+ curScreen=name;
  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on","slideR","slideL"));
  const el=$("scr-"+name);el.classList.add("on","slide"+(dir||"R"));
- window.scrollTo(0,0);
  $("searchbar").classList.toggle("on",name==="search");
  $("portionBar").classList.toggle("on",name==="portion");
  if(name==="home")updateGreeting();
  if(name==="meal")renderMeal();
- if(name==="menu")$("menuGoal").textContent=fmt(goal)+" kcal";
  if(name==="editor")loadPersonal();
  if(name==="pasti")loadPastiScreen();
+ const y=scrollPos[name]||0;
+ requestAnimationFrame(()=>window.scrollTo(0,y));
 }
-function openScreen(name,dir){if(topNav()===name)return;nav.push(name);renderScreen(name,dir||"R")}
+function openScreen(name,dir){if(topNav()===name)return;
+ if((dir||"R")==="R")delete scrollPos[name];  /* avanti: dall'alto; indietro: dov'eri */
+ nav.push(name);renderScreen(name,dir||"R")}
 function showSheetEl(id){const el=$(id);clearTimeout(el._hideT);
  el.classList.add("show");void el.offsetWidth;el.classList.add("open")}
 function hideSheetEl(id){const el=$(id);el.classList.remove("open");
@@ -409,6 +426,9 @@ function hideSheetEl(id){const el=$(id);el.classList.remove("open");
   panel.removeEventListener("transitionend",h);clearTimeout(el._hideT);done()});
  clearTimeout(el._hideT);el._hideT=setTimeout(done,400)}
 function openSheet(id){if(topNav()===id)return;nav.push(id);showSheetEl(id)}
+function openMenu(){$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;openSheet("menuSheet")}
+function menuGo(name){if(topNav()==="menuSheet"){nav.pop();hideSheetEl("menuSheet")}
+ openScreen(name)}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
  settleAsk(askState.kind==="text"?null:false)}
 function sheetBackdrop(id){if(id==="welcomeSheet")return;
@@ -440,6 +460,7 @@ async function loadDiary(){
  $("datelabel").textContent=
   date.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"");
  const d=await api("/api/diary?date="+iso(date));entries=d.entries;goal=d.goal;
+ try{const n=await api("/api/name");if(n.name){displayName=n.name;$("greetName").textContent=n.name}}catch(e){}
  if(goal===null){goal=2000;openSheet("welcomeSheet")}
  render()}
 function countUp(el,to){const from=parseInt(el.dataset.v||"0"),t0=performance.now();
@@ -495,6 +516,13 @@ async function editGoal(){const t=await askText("Obiettivo giornaliero (kcal)",g
  if(t===null)return;
  const g=parseGoal(t);if(!g){toast("Inserisci un obiettivo valido (800–6000 kcal)");return}
  await api("/api/goal",{method:"POST",body:JSON.stringify({goal:g})});loadDiary()}
+async function editName(){const t=await askText("Nome visualizzato",displayName);
+ if(t===null)return;
+ const name=t.trim();
+ if(!name||name.length>40){toast("Inserisci un nome valido");return}
+ await api("/api/name",{method:"POST",body:JSON.stringify({name})});
+ displayName=name;$("greetName").textContent=name;$("menuName").textContent=name;
+ toast("Nome aggiornato")}
 $("goalPresets").innerHTML=[1600,1800,2000,2200,2500]
  .map(g=>`<button onclick="document.getElementById('goalInput').value=${g}">${fmt(g)}</button>`).join("");
 async function saveFirstGoal(){const g=parseGoal($("goalInput").value);
@@ -535,14 +563,15 @@ async function addCalories(){const t=await askText("Calorie da aggiungere","",{i
  loadDiary()}
 
 /* ---------- ricerca e filtri ---------- */
-const CHIPS=[["recenti","Aggiunte di recente"],["frequenti","Aggiunti di frequente"],
- ["personali","Alimenti personali"],["pasti","Pasti personali"]];
+const CHIP_ROWS=[[["frequenti","Aggiunti di frequente"],["pasti","Pasti personali"]],
+ [["recenti","Aggiunte di recente"],["personali","Alimenti personali"]]];
 function openSearch(meal){currentMeal=meal;
  $("searchTitle").textContent=mealLabel(meal);
  $("q").value="";chip="recenti";renderChips();renderSearchHome();
  openScreen("search")}
-function renderChips(){$("chips").innerHTML=CHIPS.map(([k,l])=>
- `<button class="chip${chip===k?" on":""}" onclick="pickChip('${k}')">${l}</button>`).join("")}
+function renderChips(){$("chips").innerHTML=CHIP_ROWS.map(row=>
+ `<div class="chiprow">${row.map(([k,l])=>
+  `<button class="chip${chip===k?" on":""}" style="flex:${l.length} 1 0" onclick="pickChip('${k}')">${l}</button>`).join("")}</div>`).join("")}
 async function pickChip(k){chip=k;renderChips();
  if(k==="personali"){mine=await api("/api/personal");found=mine;renderResults(true)}
  else if(k==="frequenti")loadFrequent();
@@ -620,24 +649,33 @@ function buildRuler(){
  for(let v=0;v<=1000;v+=5){const major=v%50===0;
   html+=`<div class="tick${major?" major":""}">${major?`<span>${fmt1(v)}</span>`:""}</div>`}
  r.innerHTML=html;centerRuler()}
+let rulerG=null;
 function centerRuler(){const r=$("ruler");
  const step=14/5, center=r.parentElement.clientWidth/2;
- r.style.transform=`translateX(${center-(unit==="g"?qty:qty*servingG)*step-7}px)`}
+ const g=rulerG!=null?rulerG:(unit==="g"?qty:qty*servingG);
+ r.style.transform=`translateX(${center-g*step-7}px)`}
 let portionFrame=null;
 function schedulePortion(){if(portionFrame)return;
- portionFrame=requestAnimationFrame(()=>{portionFrame=null;updatePortion();centerRuler()})}
+ portionFrame=requestAnimationFrame(()=>{portionFrame=null;updatePortion()})}
 (function(){let drag=null;
- document.addEventListener("pointerdown",e=>{if(e.target.closest("#ruler"))
+ document.addEventListener("pointerdown",e=>{if(e.target.closest("#portionDrag"))
   drag={x:e.clientX,q:unit==="g"?qty:qty*servingG}});
  document.addEventListener("pointermove",e=>{if(!drag)return;
-  let g=Math.max(0,Math.round((drag.q-(e.clientX-drag.x)/(14/5))*2)/2);
+  const raw=Math.min(1000,Math.max(0,drag.q-(e.clientX-drag.x)/(14/5)));
+  rulerG=raw;                       /* righello continuo, senza scatti */
+  const g=Math.round(raw);          /* quantità a passi di 1 grammo */
   if(unit==="g")qty=g;else qty=Math.round(g/servingG*100)/100;
-  schedulePortion()});
- document.addEventListener("pointerup",()=>drag=null);
- document.addEventListener("pointercancel",()=>drag=null);})();
+  centerRuler();schedulePortion()});
+ function endDrag(){if(!drag)return;drag=null;
+  const from=rulerG,to=unit==="g"?qty:qty*servingG,t0=performance.now();
+  (function snap(t){const k=Math.min(1,(t-t0)/140),e=1-Math.pow(1-k,3);
+   rulerG=from+(to-from)*e;centerRuler();
+   if(k<1)requestAnimationFrame(snap);else{rulerG=null;centerRuler()}})(t0)}
+ document.addEventListener("pointerup",endDrag);
+ document.addEventListener("pointercancel",endDrag);})();
 function updatePortion(){const r=currentFood;if(!r)return;
  const g=grams(),k=g/100;
- $("qtyVal").textContent=fmt1(qty);
+ $("qtyVal").textContent=unit==="g"?fmt(qty):fmt1(qty);
  $("unitLab").textContent=unit;
  $("pKcal").textContent=fmt(r.kcal_100g*k)+" kcal";
  const c=r.carbs_100g*k,f=r.fat_100g*k,p=r.protein_100g*k;

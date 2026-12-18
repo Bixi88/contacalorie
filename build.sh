@@ -7,9 +7,10 @@ BT=$SDK/build-tools/34.0.0
 AJAR=$SDK/platforms/android-34/android.jar
 cd "$(dirname "$0")"
 rm -rf build && mkdir -p build/classes
+$BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $AJAR --manifest AndroidManifest.xml \
   --min-sdk-version 26 --target-sdk-version 34 \
-  --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "2.${GITHUB_RUN_NUMBER:-0}" -A assets
+  --version-code "${GITHUB_RUN_NUMBER:-1}" --version-name "2.${GITHUB_RUN_NUMBER:-0}" -R build/res.zip --auto-add-overlay -A assets
 javac -source 17 -target 17 -cp $AJAR -d build/classes src/com/energino/calorie/MainActivity.java
 $BT/d8 --lib $AJAR --output build build/classes/com/energino/calorie/*.class
 cd build && zip -q base.apk classes.dex && cd ..
