@@ -121,11 +121,11 @@ input{background:#2c2c2e}
 @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 .searchbar input{flex:1;background:transparent;border:0;color:#fff;font-size:17px;outline:none;min-width:0}
 .searchbar input::placeholder{color:#9a9a9e}
-.searchbar .iconbtn{background:none;border:0;color:#fff;width:44px;height:46px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 44px}
-.searchbar .iconbtn svg{width:27px;height:27px}
+.searchbar .iconbtn{background:#3d3d40;border:0;color:#e8e8ea;width:48px;height:48px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex:0 0 48px;margin-left:6px}
+.searchbar .iconbtn svg{width:24px;height:24px;display:block}
 .spinner{width:46px;height:46px;margin:8px auto 18px;border-radius:50%;border:4px solid #333336;border-top-color:#2ee66b;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.searchbar .go{background:#2ee66b;border:0;color:#000;width:46px;height:46px;border-radius:50%;font-size:20px;cursor:pointer}
+.searchbar .go{background:#2ee66b;border:0;color:#000;width:48px;height:48px;flex:0 0 48px;border-radius:50%;font-size:23px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;margin-left:6px}
 .empty{color:#9a9a9e;text-align:center;padding:26px 10px;font-size:15px;line-height:1.5}
 .portionname{font-size:19px;font-weight:600;padding-right:10px}
 .portionkcal{color:#c7c7cc;font-size:15px;margin-top:4px}
@@ -367,13 +367,13 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="primary" onclick="saveFirstGoal()">Inizia</button>
 </div></div>
 
-<div class="screen" id="scr-ai">
- <div class="topbar"><button class="back" onclick="goBack()">‹</button><h1 id="aiTitle"></h1></div>
+<div class="screen" id="scr-ai" onclick="aiOutsideTap(event)">
+ <div class="topbar"><button class="back" onpointerdown="aiCancelPointer(event)" onclick="cancelAi()">‹</button><h1 id="aiTitle"></h1></div>
  <div class="sect" style="font-size:16px;color:#c7c7cc;font-weight:500;margin-top:0">Alimenti riconosciuti nella foto: controlla grammi e abbinamenti</div>
  <div id="aiList"></div>
  <div id="aiTotal" style="text-align:right;font-size:18px;font-weight:600;margin:6px 4px 20px"></div>
 </div>
-<div class="bottombar" id="aiBar"><button onclick="goBack()">Annulla</button><button onclick="saveAi()">Salva tutto</button></div>
+<div class="bottombar" id="aiBar"><button id="aiCancelBtn" onpointerdown="aiCancelPointer(event)" onclick="cancelAi()">Annulla</button><button onclick="saveAi()">Salva tutto</button></div>
 
 <div class="sheet" id="photoSheet"><div class="backdrop" onclick="sheetBackdrop('photoSheet')"></div><div class="panel">
  <h2>Foto del pasto</h2>
@@ -496,6 +496,7 @@ function sheetBackdrop(id){if(id==="welcomeSheet"||id==="loadingSheet")return;
  if(topNav()===id)goBack()}
 function goBack(){
  const top=topNav();
+ if(top==="ai"&&typeof aiEditing!=="undefined"&&aiEditing()){closeAiEditing();return true}
  if(SHEETS.includes(top)){
   if(top==="welcomeSheet")return true;
   nav.pop();hideSheetEl(top);onSheetClosed(top);return true}
@@ -908,7 +909,35 @@ async function deletePastoEdit(){
  goBack();toast("Pasto eliminato");loadPastiScreen()}
 
 /* ---------- codice a barre e foto AI (Groq) ---------- */
-let aiItems=[], aiSearchIdx=-1, aiResults=[], aiTimer=null, aiBusy=false;
+let aiItems=[], aiSearchIdx=-1, aiResults=[], aiTimer=null, aiBusy=false, aiSaving=false, aiFocus=false;
+/* Modalita' modifica "agganciata": vale sia per i grammi sia per "Cambia".
+   Non si spegne al semplice blur/focusout (tocco su Fatto, tastiera chiusa
+   dal sistema, tap su un pulsante): altrimenti il click successivo su
+   Annulla uscirebbe dalla foto e si perderebbe l'analisi AI gia' pagata
+   in quota. Si chiude solo esplicitamente: Fatto, scelta alimento,
+   chiusura ricerca, tap fuori dai controlli, Indietro/swipe. */
+let aiEditMode=false, aiCancelGuardUntil=0;
+function aiEditing(){return aiSearchIdx>=0||aiEditMode||aiFocus}
+function updateAiCancel(){const b=$("aiCancelBtn");if(!b)return;
+ const editing=aiEditing();b.textContent=editing?"Fatto":"Annulla";
+ b.setAttribute("aria-label",editing?"Chiudi modifica":"Annulla foto")}
+document.addEventListener("focusin",e=>{
+ if(e.target.closest&&e.target.closest("#scr-ai input")){
+  aiFocus=true;aiEditMode=true;updateAiCancel()}});
+document.addEventListener("focusout",e=>{
+ if(e.target.closest&&e.target.closest("#scr-ai input"))
+  setTimeout(()=>{aiFocus=!!(document.activeElement&&document.activeElement.closest&&
+   document.activeElement.closest("#scr-ai input"));updateAiCancel()},50)});
+/* Il pointerdown arriva prima del blur: in modifica chiudiamo subito la
+   modifica e rendiamo innocuo il click che segue, cosi' lo stesso tocco
+   non puo' anche uscire dalla schermata foto. */
+function aiCancelPointer(ev){
+ if(curScreen!=="ai"||aiSaving||!aiEditing())return;
+ ev.preventDefault();aiCancelGuardUntil=Date.now()+400;closeAiEditing()}
+function aiOutsideTap(ev){
+ if(curScreen!=="ai"||!aiEditing())return;
+ if(ev.target.closest&&ev.target.closest("input,button,.result"))return;
+ closeAiEditing()}
 let pendingBarcode=null, groqStatus=null;
 async function scanBarcode(){
  try{await api("/api/barcode/scan",{method:"POST",body:"{}"})}catch(e){}}
@@ -978,7 +1007,7 @@ async function onPhotoResult(json){
    if(res.length)food=normalizeFood(res[0])}catch(e){}
   aiItems.push({detected:it.nome,grams:+it.grammi||100,food})}
  aiBusy=false;closeLoading();
- aiSearchIdx=-1;renderAi();openScreen("ai")}
+ aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi();openScreen("ai")}
 function aiKcal(it){return it.food?it.food.kcal_100g*it.grams/100:0}
 function renderAi(){
  $("aiTitle").textContent=mealLabel(currentMeal);
@@ -1008,7 +1037,7 @@ function renderAi(){
      <div id="aiRes"></div></div>`:""}
   </div>`).join("")
   :'<div class="empty">Nessun alimento riconosciuto.</div>';
- updateAiTotal()}
+ updateAiTotal();updateAiCancel()}
 function updateAiTotal(){
  const tot=aiItems.reduce((s,it)=>s+aiKcal(it),0);
  $("aiTotal").textContent="Totale: "+fmt(tot)+" kcal"}
@@ -1018,10 +1047,11 @@ function aiGrams(i,val){
  const el=$("aiKcal"+i);
  if(el)el.textContent=aiItems[i].food?fmt(aiKcal(aiItems[i]))+" kcal":"—";
  updateAiTotal()}
-function aiRemove(i){aiItems.splice(i,1);aiSearchIdx=-1;renderAi()}
+function aiRemove(i){aiItems.splice(i,1);aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi()}
 function aiToggleSearch(i){
- aiSearchIdx=aiSearchIdx===i?-1:i;renderAi();
- if(aiSearchIdx===i){const q=$("aiQ");if(q){q.focus();q.select();aiDoSearch(i)}}}
+ if(aiSearchIdx===i){aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi();return}
+ aiSearchIdx=i;aiEditMode=true;renderAi();
+ const q=$("aiQ");if(q){q.focus();q.select();aiDoSearch(i)}}
 function aiDebounce(i){clearTimeout(aiTimer);aiTimer=setTimeout(()=>aiDoSearch(i),400)}
 async function aiDoSearch(i){
  const q=$("aiQ");if(!q)return;
@@ -1037,16 +1067,31 @@ async function aiDoSearch(i){
   :'<div class="empty">Nessun risultato</div>'}
 function aiPick(i,j){
  aiItems[i].food=normalizeFood(aiResults[j]);
- aiSearchIdx=-1;renderAi()}
+ aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi()}
+function closeAiEditing(){
+ clearTimeout(aiTimer);const wasSearch=aiSearchIdx>=0;
+ aiSearchIdx=-1;aiEditMode=false;aiFocus=false;
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(wasSearch)renderAi();updateAiCancel()}
+function cancelAi(){
+ if(curScreen!=="ai"||aiSaving||Date.now()<aiCancelGuardUntil)return;
+ if(aiEditing()){closeAiEditing();return}
+ /* eventuali finestre sopra la conferma foto: chiudile, poi esci dalla schermata */
+ while(nav.length>1&&SHEETS.includes(topNav())){
+  const sheet=nav.pop();hideSheetEl(sheet);onSheetClosed(sheet)}
+ if(topNav()==="ai")goBack();else popTo("meal")}
 async function saveAi(){
+ if(curScreen!=="ai"||aiSaving)return;
  const items=aiItems.filter(it=>it.food&&it.grams>0);
  if(!items.length){toast("Nessun alimento abbinato da salvare");return}
+ aiSaving=true;closeAiEditing();
  try{for(const it of items){const f=it.food,k=it.grams/100;
   await api("/api/diary",{method:"POST",body:JSON.stringify({
    date:iso(date),meal:currentMeal,name:f.name,brand:f.brand,grams:it.grams,
    kcal:f.kcal_100g*k,protein:f.protein_100g*k,carbs:f.carbs_100g*k,
    fat:f.fat_100g*k,source:f.source||"foto"})})}
- }catch(e){return}
+ }catch(e){aiSaving=false;return}
+ aiSaving=false;
  toast("Alimenti aggiunti");popTo("meal");loadDiary()}
 
 /* ---------- calendario ---------- */

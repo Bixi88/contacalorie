@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     volatile long sensorTotal = -1;
     boolean hasFts = true;
     // Da aumentare ogni volta che cambia il catalogo incluso nell'APK
-    static final String CATALOG_VERSION = "4";
+    static final String CATALOG_VERSION = "5";
 
     static final Map<String,String[]> SYN = new HashMap<>();
     static {

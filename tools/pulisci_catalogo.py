@@ -110,6 +110,14 @@ BASE = [
     ('Zucchero', 'Sugar', 4.0, 400.0, 0.0, 100.0, 0.0, 100.0, 0.0, None),
 ]
 
+# Prodotti con codice a barre assenti/incompleti in Open Food Facts
+# (le acque a 0 kcal vengono perse nella costruzione catalogo).
+# barcode, nome, marca, porzione g/ml, kcal, proteine, carboidrati, grassi
+EXTRA_BARCODE = [
+    ('8006789010225', 'Acqua minerale naturale Santo Stefano', 'Santo Stefano', 500.0, 0.0, 0.0, 0.0, 0.0),
+    (None, 'Acqua minerale naturale', '', 500.0, 0.0, 0.0, 0.0, 0.0),
+]
+
 def norm(t):
     t = unicodedata.normalize("NFKD", t or "")
     t = "".join(c for c in t if not unicodedata.combining(c)).lower()
@@ -127,6 +135,14 @@ for it, en, *valori in BASE:
                   carbs_100g, fat_100g, sugars_100g, fiber_100g, salt_100g, quality, popularity, search_text, norm_name, norm_brand)
                   values('base', ?, '', ?, 'Alimento base', ?, ?, ?, ?, ?, ?, ?, ?, 100, 500, ?, ?, '')""",
                (it, en, *valori, f"{it} {norm(it)}", norm(it)))
+for bc, nome, marca, porz, kcal, prot, carb, grassi in EXTRA_BARCODE:
+    if bc:
+        db.execute("delete from foods where barcode=?", (bc,))
+    db.execute("""insert into foods(barcode, source, name, brand, generic_name, category, serving_g, kcal_100g, protein_100g,
+                  carbs_100g, fat_100g, sugars_100g, fiber_100g, salt_100g, quality, popularity, search_text, norm_name, norm_brand)
+                  values(?, 'base', ?, ?, ?, 'Bevande', ?, ?, ?, ?, ?, 0, 0, 0, 100, 600, ?, ?, ?)""",
+               (bc, nome, marca, nome, porz, kcal, prot, carb, grassi,
+                f"{nome} {marca} acqua minerale naturale bottiglia", norm(nome), norm(marca)))
 n = len(BASE)
 db.execute("""delete from foods where source<>'personal' and (kcal_100g>950
               or (kcal_100g=0 and protein_100g+carbs_100g+fat_100g>5) or length(trim(name))<2)""")

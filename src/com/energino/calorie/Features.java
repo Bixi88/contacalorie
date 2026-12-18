@@ -76,7 +76,9 @@ public class Features {
         + "Rispondi SOLO con JSON valido, senza testo prima o dopo, in questo formato: "
         + "{\"alimenti\":[{\"nome\":\"...\",\"grammi\":123}]}. "
         + "Nomi in italiano, semplici e generici (es. \"petto di pollo\", \"riso\", \"pane\"). "
-        + "Se non vedi alimenti, rispondi {\"alimenti\":[]}.";
+        + "Includi SEMPRE anche bevande e acqua, anche se 0 kcal: bottiglie, lattine, bicchieri, tazze. "
+        + "Per le bevande stima i millilitri e mettili come grammi (es. bottiglia d'acqua da mezzo litro = nome \"acqua minerale naturale\", grammi 500). "
+        + "Se non vedi alimenti ne bevande, rispondi {\"alimenti\":[]}.";
 
     // ---------- callback verso la pagina ----------
     static void js(MainActivity a, String fn, String argJson) {
@@ -123,7 +125,7 @@ public class Features {
 
     // ---------- lookup codice a barre ----------
     static String barcodeLookup(MainActivity a, String code) throws Exception {
-        code = code == null ? "" : code.trim();
+        code = code == null ? "" : code.replaceAll("[^0-9]", "");
         List<String> variants = new ArrayList<>();
         variants.add(code);
         if (code.length() == 12) variants.add("0" + code);            // UPC-A -> EAN-13
