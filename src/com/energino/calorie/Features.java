@@ -1,6 +1,7 @@
 package com.energino.calorie;
 
 import android.Manifest;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -143,11 +144,74 @@ public class Features {
             if (c.moveToFirst()) food = a.rowJson(c);
             c.close();
         }
+        if (food == null) food = offLookup(a, code);
         JSONObject o = new JSONObject();
         o.put("barcode", code);
         o.put("found", food != null);
         if (food != null) o.put("food", food);
         return o.toString();
+    }
+
+
+    // Fallback generale: molti prodotti italiani su Open Food Facts non hanno
+    // l'Italia tra i paesi di vendita, quindi mancano dal catalogo locale
+    // (filtrata per paese). Se il codice non e' in locale, si chiede a OFF
+    // e il risultato viene salvato tra gli alimenti personali: la volta
+    // dopo e' offline. Nessun prodotto inserito a mano.
+    static JSONObject offLookup(MainActivity a, String code) {
+        try {
+            URL u = new URL("https://world.openfoodfacts.org/api/v2/product/" + code
+                + ".json?fields=product_name_it,product_name,brands,serving_quantity,nutriments");
+            HttpURLConnection c = (HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(6000); c.setReadTimeout(6000);
+            c.setRequestProperty("User-Agent", "EnerginoCalorie/1.0 (app personale)");
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder sb = new StringBuilder();
+            try (InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+            }
+            JSONObject root = new JSONObject(sb.toString());
+            if (root.optInt("status", 0) != 1) return null;
+            JSONObject pr = root.optJSONObject("product");
+            if (pr == null) return null;
+            String name = pr.optString("product_name_it", "").trim();
+            if (name.isEmpty()) name = pr.optString("product_name", "").trim();
+            JSONObject nu = pr.optJSONObject("nutriments");
+            if (name.isEmpty() || nu == null) return null;
+            double kcal = nu.optDouble("energy-kcal_100g", Double.NaN);
+            if (Double.isNaN(kcal)) {
+                double kj = nu.optDouble("energy_100g", Double.NaN);
+                if (!Double.isNaN(kj)) kcal = kj / 4.184;
+            }
+            if (Double.isNaN(kcal)) return null;
+            ContentValues v = new ContentValues();
+            v.put("barcode", code);
+            v.put("name", name);
+            v.put("brand", pr.optString("brands", "").split(",")[0].trim());
+            double serving = pr.optDouble("serving_quantity", 0);
+            if (serving > 0 && serving <= 2000) v.put("serving_g", serving);
+            v.put("kcal_100g", kcal);
+            v.put("protein_100g", nu.optDouble("proteins_100g", 0));
+            v.put("carbs_100g", nu.optDouble("carbohydrates_100g", 0));
+            v.put("fat_100g", nu.optDouble("fat_100g", 0));
+            v.put("sugars_100g", nu.optDouble("sugars_100g", 0));
+            v.put("fiber_100g", nu.optDouble("fiber_100g", 0));
+            v.put("salt_100g", nu.optDouble("salt_100g", 0));
+            long id = a.diary.insert("personal", null, v);
+            JSONObject food = new JSONObject();
+            food.put("id", id); food.put("barcode", code); food.put("name", name);
+            food.put("brand", v.getAsString("brand")); food.put("source", "personal");
+            if (v.containsKey("serving_g")) food.put("serving_g", serving);
+            food.put("kcal_100g", kcal);
+            food.put("protein_100g", v.getAsDouble("protein_100g"));
+            food.put("carbs_100g", v.getAsDouble("carbs_100g"));
+            food.put("fat_100g", v.getAsDouble("fat_100g"));
+            food.put("sugars_100g", v.getAsDouble("sugars_100g"));
+            food.put("fiber_100g", v.getAsDouble("fiber_100g"));
+            food.put("salt_100g", v.getAsDouble("salt_100g"));
+            return food;
+        } catch (Exception e) { return null; }
     }
 
     // ---------- scanner codice a barre ----------
