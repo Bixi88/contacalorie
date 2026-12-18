@@ -20,6 +20,7 @@ import java.util.zip.GZIPInputStream;
 public class MainActivity extends Activity {
     SQLiteDatabase catalog, diary;
     WebView web;
+    volatile long sensorTotal = -1;
     boolean hasFts = true;
     // Da aumentare ogni volta che cambia il catalogo incluso nell'APK
     static final String CATALOG_VERSION = "4";
@@ -82,6 +83,14 @@ public class MainActivity extends Activity {
         w.setWebChromeClient(new WebChromeClient());
         w.addJavascriptInterface(new Bridge(), "Bridge");
         web = w;
+        try {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) getSystemService(SENSOR_SERVICE);
+            android.hardware.Sensor stepSensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER);
+            if (stepSensor != null) sm.registerListener(new android.hardware.SensorEventListener() {
+                public void onSensorChanged(android.hardware.SensorEvent e) { sensorTotal = (long) e.values[0]; }
+                public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
+            }, stepSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
+        } catch (Exception ignored) {}
         setContentView(w);
         w.loadUrl("file:///android_asset/app.html");
     }
@@ -306,6 +315,67 @@ public class MainActivity extends Activity {
         c.close();
     }
 
+
+    String setting(String k, String def) {
+        Cursor c = diary.rawQuery("SELECT v FROM settings WHERE k=?", new String[]{k});
+        String v = c.moveToFirst() ? c.getString(0) : def; c.close(); return v;
+    }
+    void putSetting(String k, String v) {
+        ContentValues cv = new ContentValues(); cv.put("k", k); cv.put("v", v);
+        diary.insertWithOnConflict("settings", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+    long sensorStepsToday() {
+        if (sensorTotal < 0) return -1;
+        String today = java.time.LocalDate.now().toString();
+        if (!today.equals(setting("step_base_date", ""))) {
+            // primo avvio del giorno: la base e' il totale attuale meno i passi gia' salvati
+            long saved = Long.parseLong(setting("step_today", "0"));
+            putSetting("step_base_date", today);
+            putSetting("step_base", String.valueOf(sensorTotal - saved));
+        }
+        long steps = Math.max(0, sensorTotal - Long.parseLong(setting("step_base", "0")));
+        putSetting("step_today", String.valueOf(steps));
+        return steps;
+    }
+    // Passi Health Connect per una data (yyyy-MM-dd); -1 se non disponibile/permesso negato
+    long healthConnectSteps(String dateStr) {
+        if (android.os.Build.VERSION.SDK_INT < 34) return -1;
+        try {
+            if (checkSelfPermission(android.health.connect.HealthPermissions.READ_STEPS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) return -1;
+            android.health.connect.HealthConnectManager mgr =
+                (android.health.connect.HealthConnectManager) getSystemService("healthconnect");
+            if (mgr == null) return -1;
+            java.time.LocalDate day = java.time.LocalDate.parse(dateStr);
+            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+            android.health.connect.TimeInstantRangeFilter filter =
+                new android.health.connect.TimeInstantRangeFilter.Builder()
+                    .setStartTime(day.atStartOfDay(zone).toInstant())
+                    .setEndTime(day.plusDays(1).atStartOfDay(zone).toInstant()).build();
+            android.health.connect.AggregateRecordsRequest<Long> req =
+                new android.health.connect.AggregateRecordsRequest.Builder<Long>(filter)
+                    .addAggregationType(android.health.connect.datatypes.StepsRecord.STEPS_COUNT_TOTAL).build();
+            final long[] result = {-1};
+            java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+            mgr.aggregate(req, java.util.concurrent.Executors.newSingleThreadExecutor(),
+                new android.os.OutcomeReceiver<android.health.connect.AggregateRecordsResponse<Long>,
+                        android.health.connect.HealthConnectException>() {
+                    public void onResult(android.health.connect.AggregateRecordsResponse<Long> r) {
+                        Long v = r.get(android.health.connect.datatypes.StepsRecord.STEPS_COUNT_TOTAL);
+                        result[0] = v == null ? 0 : v; latch.countDown();
+                    }
+                    public void onError(android.health.connect.HealthConnectException e) { latch.countDown(); }
+                });
+            latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return result[0];
+        } catch (Exception e) { return -1; }
+    }
+    boolean stepsPermissionGranted() {
+        return android.os.Build.VERSION.SDK_INT >= 34
+            && checkSelfPermission(android.health.connect.HealthPermissions.READ_STEPS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
     public class Bridge {
         @JavascriptInterface
         public String call(String method, String url, String body) {
@@ -374,6 +444,39 @@ public class MainActivity extends Activity {
             ContentValues v = new ContentValues();
             v.put("k", "display_name"); v.put("v", name);
             diary.insertWithOnConflict("settings", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            return "{\"ok\":true}";
+        }
+
+        if (path.equals("/api/steps") && method.equals("GET")) {
+            String dateStr = param(url, "date");
+            long goal = Long.parseLong(setting("steps_goal", "6000"));
+            long hc = healthConnectSteps(dateStr);
+            JSONObject o = new JSONObject();
+            o.put("goal", goal);
+            o.put("permission", stepsPermissionGranted());
+            if (hc >= 0) { o.put("steps", hc); o.put("source", "healthconnect"); }
+            else if (dateStr.equals(java.time.LocalDate.now().toString())) {
+                long st = sensorStepsToday();
+                o.put("steps", Math.max(0, st)); o.put("source", st >= 0 ? "sensor" : "none");
+            } else { o.put("steps", 0); o.put("source", "none"); }
+            return o.toString();
+        }
+        if (path.equals("/api/steps/goal")) {
+            long g = d.getLong("goal");
+            if (g < 100 || g > 100000) throw new IllegalArgumentException("Obiettivo passi non valido");
+            putSetting("steps_goal", String.valueOf(g));
+            return "{\"ok\":true}";
+        }
+        if (path.equals("/api/steps/permission")) {
+            runOnUiThread(() -> {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT >= 34 && !stepsPermissionGranted())
+                        requestPermissions(new String[]{android.health.connect.HealthPermissions.READ_STEPS,
+                            android.Manifest.permission.ACTIVITY_RECOGNITION}, 77);
+                    else if (android.os.Build.VERSION.SDK_INT >= 29)
+                        requestPermissions(new String[]{android.Manifest.permission.ACTIVITY_RECOGNITION}, 77);
+                } catch (Exception ignored) {}
+            });
             return "{\"ok\":true}";
         }
         if (path.equals("/api/history")) {

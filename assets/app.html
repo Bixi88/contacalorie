@@ -52,6 +52,17 @@ input{background:#2c2c2e}
 .seg.thin{height:7px}
 .pcts{position:relative;height:20px;font-size:15px;font-weight:600}
 .pcts span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.stepsrow{display:flex;justify-content:space-between;align-items:flex-start}
+.stepsnum{font-size:56px;font-weight:300;line-height:1}
+.stepsunit{color:#e8e8ea;font-size:19px;margin-top:14px}
+.stepsside{text-align:left;font-size:17px;line-height:2.1;color:#f2f2f4;padding-top:4px}
+.stepsbar{position:relative;height:14px;background:#333336;border-radius:8px;margin:30px 0 14px;overflow:hidden}
+.stepsfill{position:absolute;left:0;top:0;bottom:0;width:100%;background:#2ee66b;border-radius:8px;
+ transform:scaleX(0);transform-origin:left;transition:transform .9s cubic-bezier(.25,.8,.3,1);will-change:transform}
+.stepsgoalrow{display:flex;justify-content:flex-end}
+.stepsgoal{background:#48484c;border:0;color:#fff;border-radius:10px;padding:7px 14px;font-size:16px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.stepsgoal svg{width:18px;height:18px}
+.stepsperm{color:#9a9a9e;font-size:14px;margin-top:12px;cursor:pointer}
 .sect{font-size:20px;font-weight:700;margin:24px 4px 14px}
 .mealscard{padding:22px 20px 8px}
 .mealrow{display:flex;gap:16px;align-items:center;padding:16px 0;cursor:pointer;border-bottom:1px solid #2c2c2e}
@@ -210,6 +221,15 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
   <div class="pcts"><span class="c-carb" style="left:27%">55%</span><span class="c-fat" style="left:67%">25%</span><span class="c-pro" style="left:90%">20%</span></div>
   <div class="efflab" style="margin-top:0">Consigliate</div>
  </div>
+ <div class="card" id="stepsCard">
+  <div class="stepsrow"><div><div class="stepsnum" id="stepsNum">0</div><div class="stepsunit">passi</div></div>
+   <div class="stepsside"><div id="stepsKm">0,00 km</div><div id="stepsKcal">0 kcal</div></div></div>
+  <div class="stepsbar"><div class="stepsfill" id="stepsFill"></div></div>
+  <div class="stepsgoalrow"><button class="stepsgoal" onclick="editStepsGoal()">
+   <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="#fff" stroke="none"/></svg>
+   <span id="stepsGoalV">6.000</span></button></div>
+  <div class="stepsperm" id="stepsPerm" style="display:none" onclick="askStepsPermission()">Tocca per concedere il permesso passi (Health Connect / orologio)</div>
+ </div>
  <div id="meals"></div>
 </div>
 
@@ -273,6 +293,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="menurow" onclick="menuGo('pasti')">Pasti personali <span>›</span></button>
  <button class="menurow" onclick="editGoal()">Obiettivo giornaliero <span id="menuGoal"></span></button>
  <button class="menurow" onclick="editName()">Nome visualizzato <span id="menuName"></span></button>
+ <button class="menurow" onclick="editStepsGoal()">Obiettivo passi giornaliero <span id="menuStepsGoal"></span></button>
 </div></div>
 
 <div class="screen" id="scr-editor">
@@ -426,7 +447,7 @@ function hideSheetEl(id){const el=$(id);el.classList.remove("open");
   panel.removeEventListener("transitionend",h);clearTimeout(el._hideT);done()});
  clearTimeout(el._hideT);el._hideT=setTimeout(done,400)}
 function openSheet(id){if(topNav()===id)return;nav.push(id);showSheetEl(id)}
-function openMenu(){$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;openSheet("menuSheet")}
+function openMenu(){$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;$("menuStepsGoal").textContent=fmt(stepsGoal);openSheet("menuSheet")}
 function menuGo(name){if(topNav()==="menuSheet"){nav.pop();hideSheetEl("menuSheet")}
  openScreen(name)}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
@@ -454,7 +475,7 @@ function popTo(name){
 /* ---------- home ---------- */
 function updateGreeting(){const h=new Date().getHours();
  $("greet").textContent=h>=5&&h<12?"Buongiorno":h>=12&&h<18?"Buon pomeriggio":"Buonasera"}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)updateGreeting()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateGreeting();loadSteps()}});
 function moveDay(n){date.setDate(date.getDate()+n);loadDiary()}
 async function loadDiary(){
  $("datelabel").textContent=
@@ -462,7 +483,34 @@ async function loadDiary(){
  const d=await api("/api/diary?date="+iso(date));entries=d.entries;goal=d.goal;
  try{const n=await api("/api/name");if(n.name){displayName=n.name;$("greetName").textContent=n.name}}catch(e){}
  if(goal===null){goal=2000;openSheet("welcomeSheet")}
- render()}
+ render();loadSteps()}
+
+let stepsGoal=6000;
+async function loadSteps(){
+ try{const r=await api("/api/steps?date="+iso(date));
+  stepsGoal=r.goal||6000;
+  const st=r.steps||0;
+  countUp($("stepsNum"),st);
+  $("stepsKm").textContent=(st*0.00075).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+" km";
+  $("stepsKcal").textContent=fmt(st*0.04)+" kcal";
+  $("stepsFill").style.transform="scaleX("+Math.min(1,stepsGoal?st/stepsGoal:0)+")";
+  $("stepsGoalV").textContent=fmt(stepsGoal);
+  $("menuStepsGoal").textContent=fmt(stepsGoal);
+  $("stepsPerm").style.display=r.permission?"none":"block";
+ }catch(e){}
+}
+async function editStepsGoal(){
+ const t=await askText("Obiettivo passi giornaliero",stepsGoal,{inputType:"number",inputMode:"numeric"});
+ if(t===null)return;
+ const g=parseInt(String(t).replace(/\D/g,""),10);
+ if(!g||g<100||g>100000){toast("Obiettivo passi non valido");return}
+ await api("/api/steps/goal",{method:"POST",body:JSON.stringify({goal:g})});
+ toast("Obiettivo passi salvato");loadSteps();
+}
+async function askStepsPermission(){
+ await api("/api/steps/permission",{method:"POST",body:"{}"});
+ toast("Concedi il permesso, poi torna qui");
+}
 function countUp(el,to){const from=parseInt(el.dataset.v||"0"),t0=performance.now();
  function step(t){const k=Math.min(1,(t-t0)/700),e=1-Math.pow(1-k,3);
   el.textContent=fmt(from+(to-from)*e);if(k<1)requestAnimationFrame(step);else el.dataset.v=to}
