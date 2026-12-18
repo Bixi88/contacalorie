@@ -185,7 +185,6 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 #menuSheet.open .panel{transform:translateX(0)}
 .menurow{display:flex;align-items:center;gap:10px;width:100%;height:64px;box-sizing:border-box;background:#1c1c1e;border:0;color:#fff;border-radius:22px;padding:0 18px;font-size:17px;margin-bottom:12px;cursor:pointer;text-align:left}
 .menurow .mlabel{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.menurow .mval{color:#9a9a9e;font-size:14px;text-align:right;white-space:nowrap}
 .menurow .mchev{flex:0 0 18px;width:18px;text-align:center;color:#9a9a9e;font-size:22px;line-height:1}
 .pastoitem{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #2c2c2e}
 .pastoitem .pi{flex:1;min-width:0}
@@ -300,10 +299,10 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <h2>Energino Calorie</h2>
  <button class="menurow" onclick="menuGo('editor')"><span class="mlabel">Alimenti personali</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="menuGo('pasti')"><span class="mlabel">Pasti personali</span><span class="mchev">›</span></button>
- <button class="menurow" onclick="editGoal()"><span class="mlabel">Obiettivo giornaliero</span><span class="mval" id="menuGoal"></span><span class="mchev">›</span></button>
- <button class="menurow" onclick="editName()"><span class="mlabel">Nome visualizzato</span><span class="mval" id="menuName"></span><span class="mchev">›</span></button>
- <button class="menurow" onclick="editGroqKey()"><span class="mlabel">Chiave Groq</span><span class="mval" id="menuGroq"></span><span class="mchev">›</span></button>
- <button class="menurow" onclick="editStepsGoal()"><span class="mlabel">Obiettivo passi giornaliero</span><span class="mval" id="menuStepsGoal"></span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editGoal()"><span class="mlabel">Obiettivo giornaliero</span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editName()"><span class="mlabel">Nome visualizzato</span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editGroqKey()"><span class="mlabel">Chiave Groq</span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editStepsGoal()"><span class="mlabel">Obiettivo passi giornaliero</span><span class="mchev">›</span></button>
 </div></div>
 
 <div class="screen" id="scr-editor">
@@ -489,10 +488,10 @@ function hideSheetEl(id){const el=$(id);el.classList.remove("open");
   panel.removeEventListener("transitionend",h);clearTimeout(el._hideT);done()});
  clearTimeout(el._hideT);el._hideT=setTimeout(done,400)}
 function openSheet(id){if(topNav()===id)return;nav.push(id);showSheetEl(id)}
-function openMenu(){refreshGroqStatus();$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;$("menuStepsGoal").textContent=fmt(stepsGoal);openSheet("menuSheet")}
+function openMenu(){openSheet("menuSheet")}
 function menuGo(name){if(topNav()==="menuSheet")hideSheetEl("menuSheet"); /* menu resta in nav: Indietro ci ritorna */
  openScreen(name)}
-function refreshMenu(){$("menuGoal").textContent=fmt(goal)+" kcal";$("menuName").textContent=displayName;$("menuStepsGoal").textContent=fmt(stepsGoal);refreshGroqStatus()}
+function refreshMenu(){}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
  settleAsk(askState.kind==="text"?null:false);
  if(id==="loadingSheet")aiBusy=false}
@@ -546,7 +545,6 @@ async function loadSteps(){
   $("stepsKcal").textContent=fmt(st*0.04)+" kcal";
   $("stepsFill").style.transform="scaleX("+Math.min(1,stepsGoal?st/stepsGoal:0)+")";
   $("stepsGoalV").textContent=fmt(stepsGoal);
-  $("menuStepsGoal").textContent=fmt(stepsGoal);
   $("stepsPerm").style.display=r.permission?"none":"block";
  }catch(e){}
 }
@@ -580,7 +578,6 @@ function render(){
  countUp($("bignum"),kcal);
  $("goalv").textContent=fmt(goal)+" kcal";
  $("rangev").textContent=fmt(goal*.9)+" - "+fmt(goal*1.1);
- $("menuGoal").textContent=fmt(goal)+" kcal";
  const max=Math.round(goal*1.3/10)*10;
  $("kmax").textContent=fmt(max);
  requestAnimationFrame(()=>{$("kfill").style.transform="scaleX("+Math.min(1,kcal/max)+")";
@@ -620,7 +617,7 @@ async function editName(){const t=await askText("Nome visualizzato",displayName)
  const name=t.trim();
  if(!name||name.length>40){toast("Inserisci un nome valido");return}
  await api("/api/name",{method:"POST",body:JSON.stringify({name})});
- displayName=name;$("greetName").textContent=name;$("menuName").textContent=name;
+ displayName=name;$("greetName").textContent=name;
  toast("Nome aggiornato")}
 $("goalPresets").innerHTML=[1600,1800,2000,2200,2500]
  .map(g=>`<button onclick="document.getElementById('goalInput').value=${g}">${fmt(g)}</button>`).join("");
@@ -963,9 +960,6 @@ function onBarcodeError(json){const r=JSON.parse(json);if(r.error)toast(r.error,
 
 async function refreshGroqStatus(){
  try{groqStatus=await api("/api/groq/key")}catch(e){groqStatus=null}
- const lab=$("menuGroq");
- if(lab)lab.textContent=!groqStatus?"":groqStatus.present
-  ?(groqStatus.source==="manuale"?"Impostata (manuale)":"Impostata"):"Non impostata";
  const st=$("groqStatusText");
  if(st)st.textContent=!groqStatus?"":groqStatus.source==="manuale"
   ?"Chiave manuale impostata su questo telefono (ha la precedenza)."
