@@ -3,3 +3,6 @@
 assets/catalog.db.gz
 build/
 *.idsig
+
+# Asset generato da build.sh con la chiave Groq dal Secret GitHub: mai nel repo
+assets/groq.properties
