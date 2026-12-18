@@ -36,6 +36,7 @@ import android.view.Surface;
 import android.view.TextureView;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -294,6 +295,31 @@ public class Features {
         }
     }
 
+    // X di chiusura: stesso cerchio scuro, stessa dimensione e
+    // stesso colore della torcia spenta, per coerenza estetica.
+    static class CloseButton extends View {
+        final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        CloseButton(MainActivity a) {
+            super(a);
+            setContentDescription("Chiudi scansione");
+            setClickable(true); setFocusable(true);
+        }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2;
+            bg.setColor(0xAA1C1C1E);
+            cv.drawCircle(cx, cy, r, bg);
+            fg.setColor(Color.WHITE);
+            fg.setStyle(Paint.Style.STROKE);
+            fg.setStrokeCap(Paint.Cap.ROUND);
+            float u = r / 26f;
+            fg.setStrokeWidth(3.2f * u);
+            float d = 8.5f * u;
+            cv.drawLine(cx - d, cy - d, cx + d, cy + d, fg);
+            cv.drawLine(cx + d, cy - d, cx - d, cy + d, fg);
+        }
+    }
+
     static class FrameOverlay extends View {
         final Paint scrim = new Paint(), border = new Paint(Paint.ANTI_ALIAS_FLAG);
         FrameOverlay(MainActivity a) {
@@ -324,12 +350,36 @@ public class Features {
         scannerRoot.addView(texture, new FrameLayout.LayoutParams(-1, -1));
         scannerRoot.addView(new FrameOverlay(a), new FrameLayout.LayoutParams(-1, -1));
 
+        // Header scansione: X, titolo e torcia sulla stessa riga,
+        // stessa altezza e stesso centro verticale. Il titolo ha
+        // solo lo spazio tra i due pulsanti (ellissi se serve),
+        // cosi' non finisce mai sotto il cerchio della torcia.
+        LinearLayout scanHeader = new LinearLayout(a);
+        scanHeader.setOrientation(LinearLayout.HORIZONTAL);
+        scanHeader.setGravity(Gravity.CENTER_VERTICAL);
+        scanHeader.setPadding(dp(a, 8), 0, dp(a, 8), 0);
+
+        CloseButton close = new CloseButton(a);
+        close.setOnClickListener(v -> closeScanner(a));
+        scanHeader.addView(close, new LinearLayout.LayoutParams(dp(a, 52), dp(a, 52)));
+
         TextView title = new TextView(a);
         title.setText("Inquadra il codice a barre");
         title.setTextColor(Color.WHITE); title.setTextSize(19);
-        title.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2);
-        tp.topMargin = 90; scannerRoot.addView(title, tp);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        title.setPadding(dp(a, 4), 0, dp(a, 8), 0);
+        scanHeader.addView(title, new LinearLayout.LayoutParams(0, dp(a, 52), 1));
+
+        torchBtn = new TorchButton(a);
+        torchBtn.setOnClickListener(v -> toggleTorch(a));
+        scanHeader.addView(torchBtn, new LinearLayout.LayoutParams(dp(a, 52), dp(a, 52)));
+
+        FrameLayout.LayoutParams hp2 = new FrameLayout.LayoutParams(-1, dp(a, 64));
+        hp2.gravity = Gravity.TOP;
+        hp2.topMargin = dp(a, 28);
+        scannerRoot.addView(scanHeader, hp2);
 
         scannerHint = new TextView(a);
         scannerHint.setText("Tieni il codice dentro la cornice verde");
@@ -339,20 +389,6 @@ public class Features {
         hp.gravity = Gravity.BOTTOM; hp.bottomMargin = dp(a, 104);
         hp.leftMargin = dp(a, 24); hp.rightMargin = dp(a, 24);
         scannerRoot.addView(scannerHint, hp);
-
-        Button close = new Button(a);
-        close.setText("✕"); close.setTextColor(Color.WHITE); close.setTextSize(22);
-        close.setBackgroundColor(Color.TRANSPARENT);
-        close.setOnClickListener(v -> closeScanner(a));
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2);
-        cp.topMargin = 36; cp.leftMargin = 12; scannerRoot.addView(close, cp);
-
-        torchBtn = new TorchButton(a);
-        torchBtn.setOnClickListener(v -> toggleTorch(a));
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(a, 52), dp(a, 52));
-        bp.topMargin = dp(a, 36); bp.rightMargin = dp(a, 16);
-        bp.gravity = Gravity.TOP | Gravity.END;
-        scannerRoot.addView(torchBtn, bp);
 
         // Inserimento manuale: stesso lookup della scansione
         // (catalogo locale + fallback Open Food Facts in app.html).
