@@ -12,6 +12,8 @@ import android.graphics.Color;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.hardware.camera2.CameraCaptureSession;
@@ -32,8 +34,15 @@ import android.util.Size;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.google.zxing.BarcodeFormat;
@@ -217,7 +226,11 @@ public class Features {
     // ---------- scanner codice a barre ----------
     static FrameLayout scannerRoot;
     static TextureView texture;
-    static Button torchBtn;
+    static TorchButton torchBtn;
+    static EditText manualCode;
+    static TextView scannerHint;
+    static volatile boolean manualEditing = false;
+    static int prevSoftInputMode = -1;
     static CameraDevice camera;
     static CameraCaptureSession session;
     static ImageReader reader;
@@ -236,6 +249,49 @@ public class Features {
             BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E)));
         hints.put(DecodeHintType.TRY_HARDER, Boolean.TRUE);
         zxing.setHints(hints);
+    }
+
+    static int dp(MainActivity a, int v) {
+        return Math.round(v * a.getResources().getDisplayMetrics().density);
+    }
+
+    // Icona torcia disegnata: spenta = bianca su cerchio scuro,
+    // accesa = scura su cerchio verde con raggi. Niente scritta.
+    static class TorchButton extends View {
+        boolean on = false;
+        final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint fg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        TorchButton(MainActivity a) {
+            super(a);
+            setContentDescription("Torcia spenta");
+            setClickable(true); setFocusable(true);
+        }
+        void setOn(boolean v) {
+            on = v;
+            setContentDescription(v ? "Torcia accesa" : "Torcia spenta");
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 2;
+            bg.setColor(on ? 0xFF2EE66B : 0xAA1C1C1E);
+            cv.drawCircle(cx, cy, r, bg);
+            fg.setColor(on ? 0xFF10240F : Color.WHITE);
+            fg.setStyle(Paint.Style.FILL);
+            float u = r / 26f; // unita' di disegno
+            // testa della torcia (trapezio) + corpo
+            Path head = new Path();
+            head.moveTo(cx - 9 * u, cy - 13 * u); head.lineTo(cx + 9 * u, cy - 13 * u);
+            head.lineTo(cx + 5.5f * u, cy - 4 * u); head.lineTo(cx - 5.5f * u, cy - 4 * u);
+            head.close(); cv.drawPath(head, fg);
+            cv.drawRoundRect(new RectF(cx - 4.5f * u, cy - 3 * u, cx + 4.5f * u, cy + 14 * u),
+                2.5f * u, 2.5f * u, fg);
+            if (on) { // raggi di luce
+                fg.setStrokeWidth(2.6f * u); fg.setStrokeCap(Paint.Cap.ROUND);
+                cv.drawLine(cx, cy - 22 * u, cx, cy - 17 * u, fg);
+                cv.drawLine(cx - 14 * u, cy - 19 * u, cx - 10.5f * u, cy - 15 * u, fg);
+                cv.drawLine(cx + 14 * u, cy - 19 * u, cx + 10.5f * u, cy - 15 * u, fg);
+            }
+        }
     }
 
     static class FrameOverlay extends View {
@@ -275,12 +331,14 @@ public class Features {
         FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(-1, -2);
         tp.topMargin = 90; scannerRoot.addView(title, tp);
 
-        TextView hint = new TextView(a);
-        hint.setText("Tieni il codice dentro la cornice verde");
-        hint.setTextColor(0xFFCCCCCC); hint.setTextSize(15);
-        hint.setGravity(Gravity.CENTER);
+        scannerHint = new TextView(a);
+        scannerHint.setText("Tieni il codice dentro la cornice verde");
+        scannerHint.setTextColor(0xFFCCCCCC); scannerHint.setTextSize(15);
+        scannerHint.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-1, -2);
-        hp.gravity = Gravity.BOTTOM; hp.bottomMargin = 90; scannerRoot.addView(hint, hp);
+        hp.gravity = Gravity.BOTTOM; hp.bottomMargin = dp(a, 104);
+        hp.leftMargin = dp(a, 24); hp.rightMargin = dp(a, 24);
+        scannerRoot.addView(scannerHint, hp);
 
         Button close = new Button(a);
         close.setText("✕"); close.setTextColor(Color.WHITE); close.setTextSize(22);
@@ -289,13 +347,57 @@ public class Features {
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-2, -2);
         cp.topMargin = 36; cp.leftMargin = 12; scannerRoot.addView(close, cp);
 
-        torchBtn = new Button(a);
-        torchBtn.setText("Torcia"); torchBtn.setTextColor(Color.WHITE); torchBtn.setTextSize(16);
-        torchBtn.setBackgroundColor(Color.TRANSPARENT);
+        torchBtn = new TorchButton(a);
         torchBtn.setOnClickListener(v -> toggleTorch(a));
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2);
-        bp.topMargin = 44; bp.rightMargin = 12; bp.gravity = Gravity.TOP | Gravity.END;
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(a, 52), dp(a, 52));
+        bp.topMargin = dp(a, 36); bp.rightMargin = dp(a, 16);
+        bp.gravity = Gravity.TOP | Gravity.END;
         scannerRoot.addView(torchBtn, bp);
+
+        // Inserimento manuale: stesso lookup della scansione
+        // (catalogo locale + fallback Open Food Facts in app.html).
+        LinearLayout manual = new LinearLayout(a);
+        manual.setOrientation(LinearLayout.HORIZONTAL);
+        manual.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(0xE61C1C1E); panelBg.setCornerRadius(dp(a, 28));
+        panelBg.setStroke(Math.max(1, dp(a, 1)), 0xFF3A3A3C);
+        manual.setBackground(panelBg);
+        manual.setPadding(dp(a, 18), dp(a, 4), dp(a, 6), dp(a, 4));
+
+        manualCode = new EditText(a);
+        manualCode.setHint("Scrivi il codice a barre");
+        manualCode.setHintTextColor(0xFF8E8E93);
+        manualCode.setTextColor(Color.WHITE); manualCode.setTextSize(17);
+        manualCode.setBackgroundColor(Color.TRANSPARENT);
+        manualCode.setSingleLine(true);
+        manualCode.setInputType(InputType.TYPE_CLASS_NUMBER);
+        manualCode.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        manualCode.setFilters(new InputFilter[]{new InputFilter.LengthFilter(14)});
+        manualCode.setOnFocusChangeListener((v, has) -> manualEditing = has);
+        manualCode.setOnEditorActionListener((v, actionId, ev) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH
+                    || actionId == EditorInfo.IME_ACTION_DONE) {
+                confirmManualCode(a); return true;
+            }
+            return false;
+        });
+        manual.addView(manualCode, new LinearLayout.LayoutParams(0, dp(a, 52), 1));
+
+        Button manualBtn = new Button(a);
+        manualBtn.setText("Cerca"); manualBtn.setTextColor(0xFF10240F);
+        manualBtn.setTextSize(16); manualBtn.setAllCaps(false);
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(0xFF2EE66B); btnBg.setCornerRadius(dp(a, 22));
+        manualBtn.setBackground(btnBg);
+        manualBtn.setOnClickListener(v -> confirmManualCode(a));
+        manual.addView(manualBtn, new LinearLayout.LayoutParams(dp(a, 88), dp(a, 44)));
+
+        FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-1, -2);
+        mp.gravity = Gravity.BOTTOM;
+        mp.leftMargin = dp(a, 16); mp.rightMargin = dp(a, 16);
+        mp.bottomMargin = dp(a, 28);
+        scannerRoot.addView(manual, mp);
 
         root.addView(scannerRoot, new FrameLayout.LayoutParams(-1, -1));
         return root;
@@ -321,7 +423,17 @@ public class Features {
     }
 
     static void openScanner(MainActivity a) {
-        decoded = false; torchOn = false; scannerOpen = true;
+        decoded = false; torchOn = false; scannerOpen = true; manualEditing = false;
+        if (torchBtn != null) torchBtn.setOn(false);
+        if (manualCode != null) { manualCode.setText(""); manualCode.clearFocus(); }
+        if (scannerHint != null) {
+            scannerHint.setText("Tieni il codice dentro la cornice verde");
+            scannerHint.setTextColor(0xFFCCCCCC);
+        }
+        // Con la tastiera aperta il pannello manuale sale sopra di essa
+        // senza schiacciare il resto della schermata.
+        prevSoftInputMode = a.getWindow().getAttributes().softInputMode;
+        a.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         scannerRoot.setVisibility(View.VISIBLE);
         bgThread = new HandlerThread("barcode");
         bgThread.start(); bg = new Handler(bgThread.getLooper());
@@ -335,8 +447,13 @@ public class Features {
     }
 
     static void closeScanner(MainActivity a) {
-        scannerOpen = false;
-        a.runOnUiThread(() -> { if (scannerRoot != null) scannerRoot.setVisibility(View.GONE); });
+        scannerOpen = false; manualEditing = false;
+        a.runOnUiThread(() -> {
+            hideKeyboard(a);
+            if (prevSoftInputMode >= 0)
+                a.getWindow().setSoftInputMode(prevSoftInputMode);
+            if (scannerRoot != null) scannerRoot.setVisibility(View.GONE);
+        });
         try { if (session != null) session.close(); } catch (Exception ignored) {}
         try { if (camera != null) camera.close(); } catch (Exception ignored) {}
         try { if (reader != null) reader.close(); } catch (Exception ignored) {}
@@ -424,9 +541,40 @@ public class Features {
         }
     }
 
+    static void hideKeyboard(MainActivity a) {
+        try {
+            InputMethodManager imm =
+                (InputMethodManager) a.getSystemService(MainActivity.INPUT_METHOD_SERVICE);
+            View focus = a.getCurrentFocus();
+            if (imm != null && focus != null)
+                imm.hideSoftInputFromWindow(focus.getWindowToken(), 0);
+            if (manualCode != null) manualCode.clearFocus();
+        } catch (Exception ignored) {}
+    }
+
+    // Codice scritto a mano: stessa strada di quello scansionato,
+    // app.html fa lookup locale + fallback Open Food Facts.
+    static void confirmManualCode(MainActivity a) {
+        if (decoded || !scannerOpen || manualCode == null) return;
+        String code = manualCode.getText().toString().replaceAll("[^0-9]", "");
+        if (code.length() != 8 && code.length() != 12 && code.length() != 13) {
+            if (scannerHint != null) {
+                scannerHint.setText("Codice non valido: servono 8, 12 o 13 cifre");
+                scannerHint.setTextColor(0xFFFF9F0A);
+            }
+            manualCode.requestFocus();
+            return;
+        }
+        decoded = true;
+        closeScanner(a);
+        try { jsObj(a, "onBarcodeScanned", new JSONObject().put("code", code)); }
+        catch (Exception ignored) {}
+    }
+
     static void toggleTorch(MainActivity a) {
         if (session == null || previewBuilder == null || bg == null) return;
         torchOn = !torchOn;
+        if (torchBtn != null) torchBtn.setOn(torchOn);
         previewBuilder.set(CaptureRequest.FLASH_MODE,
             torchOn ? CaptureRequest.FLASH_MODE_TORCH : CaptureRequest.FLASH_MODE_OFF);
         try { session.setRepeatingRequest(previewBuilder.build(), null, bg); }
@@ -462,7 +610,7 @@ public class Features {
         Image img = null;
         try {
             img = r.acquireLatestImage();
-            if (img == null || decoded || !scannerOpen) return;
+            if (img == null || decoded || !scannerOpen || manualEditing) return;
             long now = System.currentTimeMillis();
             if (now - lastDecodeMs < 120) return;
             lastDecodeMs = now;
