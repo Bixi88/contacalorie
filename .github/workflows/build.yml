@@ -37,3 +37,4 @@ jobs:
           tag_name: apk-latest
           name: Energino Calorie APK
           files: energino-calorie.apk
+          make_latest: true
