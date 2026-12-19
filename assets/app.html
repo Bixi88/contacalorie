@@ -290,6 +290,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 body{background:#000}
 body:before{content:"";position:fixed;left:50%;top:-18vh;width:135vw;height:62vh;margin-left:-67.5vw;pointer-events:none;z-index:0;
  background:radial-gradient(closest-side,rgba(46,230,107,.17),rgba(46,230,107,0));animation:onbGlow 7s ease-in-out infinite alternate}
+body:after{content:"";position:fixed;left:0;right:0;top:0;height:calc(var(--sat) * 2.35);pointer-events:none;z-index:25;opacity:var(--scrim,0);
+ background:linear-gradient(180deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.91) 15%,rgba(0,0,0,.78) 38%,rgba(0,0,0,.65) 46%,rgba(0,0,0,.57) 54%,rgba(0,0,0,.52) 62%,rgba(0,0,0,.48) 69%,rgba(0,0,0,.30) 77%,rgba(0,0,0,.22) 85%,rgba(0,0,0,.15) 92%,rgba(0,0,0,0) 100%)}
 .screen{position:relative;z-index:1;background:transparent;padding:calc(18px + var(--sat)) 18px 118px}
 /* Transizioni schermata: sequenza pulita e opaca, niente sovrapposizioni
    trasparenti. Avanti: la nuova entra da destra a tutta larghezza sopra
@@ -832,6 +834,9 @@ function syncScreen(name){
    incrociate tra menu, home e schermate. opts.overSheet: la schermata
    scorre sopra un sheet (menu) invece che sotto; opts.after: a fine
    transizione (es. nascondere il menu ormai coperto). */
+function syncTopScrim(){const y=Math.max(0,window.scrollY||0);
+ document.body.style.setProperty("--scrim",Math.min(1,y/56).toFixed(3))}
+window.addEventListener("scroll",syncTopScrim,{passive:true});
 function renderScreen(name,dir,opts){
  opts=opts||{};finishTransition();
  const prevName=curScreen,prevEl=prevName?$("scr-"+prevName):null,el=$("scr-"+name);
@@ -840,7 +845,7 @@ function renderScreen(name,dir,opts){
  const targetY=scrollPos[name]||0;
  const instant=()=>{document.querySelectorAll(".screen").forEach(x=>x.classList.remove("on","enterR","exitR","overSheet"));
   el.classList.add("on");applyBars(name);if(opts.after)opts.after();
-  requestAnimationFrame(()=>window.scrollTo(0,targetY))};
+  requestAnimationFrame(()=>{window.scrollTo(0,targetY);syncTopScrim()})};
  if(!prevEl||prevName===name||reduceMotion()){instant();return}
  document.body.classList.add("transiting");
  if((dir||"R")==="R"){
