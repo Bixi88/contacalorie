@@ -471,6 +471,9 @@ public class MainActivity extends Activity {
         if (path.equals("/api/settings") && method.equals("GET")) {
             JSONObject o = new JSONObject();
             o.put("weight", Double.parseDouble(setting("body_weight", "0")));
+            o.put("height", Double.parseDouble(setting("body_height", "0")));
+            o.put("age", Long.parseLong(setting("age", "0")));
+            o.put("sex", setting("sex", ""));
             o.put("macroP", Double.parseDouble(setting("macro_p", "0")));
             o.put("macroC", Double.parseDouble(setting("macro_c", "0")));
             o.put("macroF", Double.parseDouble(setting("macro_f", "0")));
@@ -481,6 +484,11 @@ public class MainActivity extends Activity {
                 double w = d.optDouble("weight", 0);
                 if (w < 30 || w > 300) throw new IllegalArgumentException("Peso non valido");
                 putSetting("body_weight", String.valueOf(w));
+            }
+            if (d.has("height")) {
+                double hh = d.optDouble("height", 0);
+                if (hh < 100 || hh > 250) throw new IllegalArgumentException("Altezza non valida");
+                putSetting("body_height", String.valueOf(hh));
             }
             if (d.has("macroP") || d.has("macroC") || d.has("macroF")) {
                 double mp = d.optDouble("macroP", 0), mc = d.optDouble("macroC", 0), mf = d.optDouble("macroF", 0);
@@ -658,6 +666,9 @@ public class MainActivity extends Activity {
             o.put("name", setting("display_name", ""));
             o.put("stepsGoal", Long.parseLong(setting("steps_goal", "6000")));
             o.put("weight", Double.parseDouble(setting("body_weight", "0")));
+            o.put("height", Double.parseDouble(setting("body_height", "0")));
+            o.put("age", Long.parseLong(setting("age", "0")));
+            o.put("sex", setting("sex", ""));
             if (!existingGoal.isEmpty()) o.put("goal", Double.parseDouble(existingGoal));
             return o.toString();
         }
@@ -673,22 +684,46 @@ public class MainActivity extends Activity {
             putSetting("steps_goal", String.valueOf(steps));
             double weight = d.optDouble("weight", 0);
             if (weight >= 30 && weight <= 300) putSetting("body_weight", String.valueOf(weight));
+            double height = d.optDouble("height", 0);
+            if (height >= 100 && height <= 250) putSetting("body_height", String.valueOf(height));
+            long age = d.optLong("age", 0);
+            if (age >= 10 && age <= 110) putSetting("age", String.valueOf(age));
+            String sex = d.optString("sex", "");
+            if (sex.equals("m") || sex.equals("f")) putSetting("sex", sex);
+            double activity = d.optDouble("activity", 0);
+            if (activity >= 1.2 && activity <= 1.725) putSetting("activity_factor", String.valueOf(activity));
+            String objective = d.optString("objective", "");
+            if (objective.equals("lose") || objective.equals("maintain") || objective.equals("gain"))
+                putSetting("weight_objective", objective);
             putSetting("onboarding_done", "1");
             return "{\"ok\":true}";
         }
+        if (path.equals("/api/permissions") && method.equals("GET")) {
+            boolean cam = checkSelfPermission(android.Manifest.permission.CAMERA)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean ar = android.os.Build.VERSION.SDK_INT < 29
+                || checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            boolean stepsOk = ar && (android.os.Build.VERSION.SDK_INT < 34 || stepsPermissionGranted());
+            return new JSONObject().put("camera", cam).put("steps", stepsOk).toString();
+        }
         if (path.equals("/api/permissions")) {
+            final String which = d.optString("which", "");
             runOnUiThread(() -> {
                 try {
                     java.util.List<String> perms = new java.util.ArrayList<>();
-                    if (checkSelfPermission(android.Manifest.permission.CAMERA)
+                    if (!"steps".equals(which)
+                            && checkSelfPermission(android.Manifest.permission.CAMERA)
                             != android.content.pm.PackageManager.PERMISSION_GRANTED)
                         perms.add(android.Manifest.permission.CAMERA);
-                    if (android.os.Build.VERSION.SDK_INT >= 29
-                            && checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)
-                            != android.content.pm.PackageManager.PERMISSION_GRANTED)
-                        perms.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
-                    if (android.os.Build.VERSION.SDK_INT >= 34 && !stepsPermissionGranted())
-                        perms.add(android.health.connect.HealthPermissions.READ_STEPS);
+                    if (!"camera".equals(which)) {
+                        if (android.os.Build.VERSION.SDK_INT >= 29
+                                && checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION)
+                                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            perms.add(android.Manifest.permission.ACTIVITY_RECOGNITION);
+                        if (android.os.Build.VERSION.SDK_INT >= 34 && !stepsPermissionGranted())
+                            perms.add(android.health.connect.HealthPermissions.READ_STEPS);
+                    }
                     if (!perms.isEmpty())
                         requestPermissions(perms.toArray(new String[0]), 79);
                 } catch (Exception ignored) {}
