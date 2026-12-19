@@ -410,7 +410,7 @@ let found=[], mine=[], freq=[], pastiList=[], chip="recenti";
 let qty=100, unit="g", servingG=100;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=n=>Math.round(+n||0).toLocaleString("it-IT");
+const fmt=n=>String(Math.round(+n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 const fmt1=n=>(+n||0).toLocaleString("it-IT",{maximumFractionDigits:1});
 const $=id=>document.getElementById(id);
 async function api(url,opt){opt=opt||{};const method=opt.method||"GET";
@@ -521,7 +521,20 @@ function popTo(name){
 /* ---------- home ---------- */
 function updateGreeting(){const h=new Date().getHours();
  $("greet").textContent=h>=5&&h<12?"Buongiorno":h>=12&&h<18?"Buon pomeriggio":"Buonasera"}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){updateGreeting();loadSteps()}});
+/* "oggi" va ricalcolato: se l'app resta aperta o in background a cavallo della mezzanotte
+   altrimenti continua a mostrare (e a salvare su) il giorno vecchio */
+let todayStr=iso(new Date());
+function checkNewDay(){
+ const now=iso(new Date());
+ if(now===todayStr)return;
+ if(topNav()!=="home")return;     /* a meta' inserimento: si aggiorna appena si torna in home */
+ const wasToday=iso(date)===todayStr;  /* se stava guardando un altro giorno, non lo spostiamo */
+ todayStr=now;updateGreeting();
+ if(wasToday){date=new Date();loadDiary()}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){checkNewDay();updateGreeting();loadSteps()}});
+window.addEventListener("focus",checkNewDay);
+window.addEventListener("pageshow",checkNewDay);
+setInterval(checkNewDay,20000);
 function moveDay(n){date.setDate(date.getDate()+n);loadDiary()}
 async function loadDiary(){
  $("datelabel").textContent=
