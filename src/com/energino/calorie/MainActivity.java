@@ -432,7 +432,12 @@ public class MainActivity extends Activity {
             v.put("grams", d.getDouble("grams")); v.put("kcal", d.getDouble("kcal"));
             v.put("protein", d.getDouble("protein")); v.put("carbs", d.getDouble("carbs"));
             v.put("fat", d.getDouble("fat")); v.put("source", d.optString("source"));
-            long id = diary.insert("entries", null, v);
+            long id;
+            if (!d.isNull("id") && d.optLong("id") > 0) {
+                id = d.getLong("id");
+                if (diary.update("entries", v, "id=?", new String[]{String.valueOf(id)}) <= 0)
+                    throw new IOException("Salvataggio non riuscito");
+            } else id = diary.insert("entries", null, v);
             return new JSONObject().put("id", id).toString();
         }
         if (path.equals("/api/diary") && method.equals("DELETE")) {
@@ -463,6 +468,31 @@ public class MainActivity extends Activity {
             return "{\"ok\":true}";
         }
 
+        if (path.equals("/api/settings") && method.equals("GET")) {
+            JSONObject o = new JSONObject();
+            o.put("weight", Double.parseDouble(setting("body_weight", "0")));
+            o.put("macroP", Double.parseDouble(setting("macro_p", "0")));
+            o.put("macroC", Double.parseDouble(setting("macro_c", "0")));
+            o.put("macroF", Double.parseDouble(setting("macro_f", "0")));
+            return o.toString();
+        }
+        if (path.equals("/api/settings")) {
+            if (d.has("weight")) {
+                double w = d.optDouble("weight", 0);
+                if (w < 30 || w > 300) throw new IllegalArgumentException("Peso non valido");
+                putSetting("body_weight", String.valueOf(w));
+            }
+            if (d.has("macroP") || d.has("macroC") || d.has("macroF")) {
+                double mp = d.optDouble("macroP", 0), mc = d.optDouble("macroC", 0), mf = d.optDouble("macroF", 0);
+                boolean reset = mp == 0 && mc == 0 && mf == 0;
+                if (!reset && !(mp > 0 && mp <= 500 && mc > 0 && mc <= 1000 && mf > 0 && mf <= 500))
+                    throw new IllegalArgumentException("Obiettivo macro non valido");
+                putSetting("macro_p", String.valueOf(mp));
+                putSetting("macro_c", String.valueOf(mc));
+                putSetting("macro_f", String.valueOf(mf));
+            }
+            return "{\"ok\":true}";
+        }
         if (path.equals("/api/steps") && method.equals("GET")) {
             String dateStr = param(url, "date");
             long goal = Long.parseLong(setting("steps_goal", "6000"));
@@ -470,6 +500,7 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject();
             o.put("goal", goal);
             o.put("permission", stepsPermissionGranted());
+            o.put("weight", Double.parseDouble(setting("body_weight", "0")));
             if (hc >= 0) { o.put("steps", hc); o.put("source", "healthconnect"); }
             else if (dateStr.equals(java.time.LocalDate.now().toString())) {
                 long st = sensorStepsToday();
@@ -626,6 +657,7 @@ public class MainActivity extends Activity {
             o.put("done", done);
             o.put("name", setting("display_name", ""));
             o.put("stepsGoal", Long.parseLong(setting("steps_goal", "6000")));
+            o.put("weight", Double.parseDouble(setting("body_weight", "0")));
             if (!existingGoal.isEmpty()) o.put("goal", Double.parseDouble(existingGoal));
             return o.toString();
         }
@@ -639,6 +671,8 @@ public class MainActivity extends Activity {
             putSetting("display_name", name);
             putSetting("goal", String.valueOf(goal));
             putSetting("steps_goal", String.valueOf(steps));
+            double weight = d.optDouble("weight", 0);
+            if (weight >= 30 && weight <= 300) putSetting("body_weight", String.valueOf(weight));
             putSetting("onboarding_done", "1");
             return "{\"ok\":true}";
         }

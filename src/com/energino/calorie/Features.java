@@ -682,7 +682,7 @@ public class Features {
     static File photoFile;
     static String startPhoto(MainActivity a, String source) throws Exception {
         if (resolveKey(a).isEmpty())
-            throw new IllegalStateException("Manca la chiave Groq: inseriscila dal menu (tre puntini)");
+            throw new IllegalStateException("Foto AI non disponibile: chiave Groq non configurata (Secret GitHub GROQ_API_KEY)");
         a.runOnUiThread(() -> {
             try {
                 if ("gallery".equals(source)) {
@@ -787,7 +787,7 @@ public class Features {
     // ---------- chiamata Groq ----------
     static JSONObject groqAnalyze(MainActivity a, String jpegB64) throws Exception {
         String key = resolveKey(a);
-        if (key.isEmpty()) throw new Exception("Manca la chiave Groq: inseriscila dal menu (tre puntini)");
+        if (key.isEmpty()) throw new Exception("Foto AI non disponibile: chiave Groq non configurata (Secret GitHub GROQ_API_KEY)");
         JSONObject text = new JSONObject().put("type", "text").put("text", PROMPT);
         JSONObject image = new JSONObject().put("type", "image_url")
             .put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + jpegB64));

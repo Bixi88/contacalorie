@@ -196,7 +196,11 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 #toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,16px);background:#2c2c2e;color:#fff;
  border-radius:999px;padding:13px 24px;font-size:15px;z-index:70;opacity:0;pointer-events:none;max-width:88vw;text-align:center;
  transition:transform .25s ease,opacity .25s ease;will-change:transform,opacity;box-shadow:0 6px 24px #000c}
-#toast.on{transform:translate(-50%,0);opacity:1}
+#toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+#toast button{background:none;border:0;color:#2ee66b;font-size:15px;font-weight:700;margin-left:14px;cursor:pointer;padding:8px 4px;pointer-events:auto}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+.aialt{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.aialt button{background:#2c2c2e;border:1px solid #444;border-radius:999px;color:#fff;padding:9px 13px;font-size:13.5px;cursor:pointer;text-align:left}
 </style></head><body>
 
 <div class="screen on" id="scr-home">
@@ -223,8 +227,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
   <div class="efflab">Effettivo</div>
   <div class="pcts" id="effpcts"></div>
   <div class="segbar" id="effbar"></div>
-  <div class="segbar thin"><div class="seg carb" style="width:55%"></div><div class="seg fat" style="width:25%"></div><div class="seg pro" style="width:20%"></div></div>
-  <div class="pcts"><span class="c-carb" style="left:27%">55%</span><span class="c-fat" style="left:67%">25%</span><span class="c-pro" style="left:90%">20%</span></div>
+  <div class="segbar thin" id="recbar"></div>
+  <div class="pcts" id="recpcts"></div>
   <div class="efflab" style="margin-top:0">Consigliate</div>
  </div>
  <div class="card" id="stepsCard">
@@ -247,6 +251,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
   <div class="pcts" id="mealPcts"></div></div>
  <div class="sect" style="font-size:16px;color:#c7c7cc;font-weight:500">Alimenti</div>
  <div class="listcard" id="mealFoods"></div>
+ <button class="widepill" id="copyYesterdayBtn" style="display:none" onclick="copyYesterday()"></button>
  <button class="widepill" onclick="saveAsPasto()">Salva come pasto pers.</button>
  <div class="donewrap"><button class="donebtn" onclick="goBack()">Fatto</button></div>
 </div>
@@ -302,6 +307,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="menurow" onclick="editGoal()"><span class="mlabel">Obiettivo giornaliero</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="editName()"><span class="mlabel">Nome visualizzato</span><span class="mchev">›</span></button>
  <button class="menurow" onclick="editStepsGoal()"><span class="mlabel">Obiettivo passi giornaliero</span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editWeight()"><span class="mlabel">Peso corporeo</span><span class="mchev">›</span></button>
+ <button class="menurow" onclick="editMacros()"><span class="mlabel">Obiettivo macro</span><span class="mchev">›</span></button>
 </div></div>
 
 <div class="screen" id="scr-editor">
@@ -351,12 +358,25 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <button class="danger" onclick="deletePastoEdit()">Elimina pasto</button>
 </div></div>
 
+<div class="sheet" id="macroSheet"><div class="backdrop" onclick="sheetBackdrop('macroSheet')"></div><div class="panel">
+ <h2>Obiettivo macro (g al giorno)</h2>
+ <div class="grid3">
+  <div><label>Proteine</label><input id="macroP" type="number" inputmode="decimal"></div>
+  <div><label>Carboidrati</label><input id="macroC" type="number" inputmode="decimal"></div>
+  <div><label>Grassi</label><input id="macroF" type="number" inputmode="decimal"></div>
+ </div>
+ <p id="macroHint" style="color:#9a9a9e;font-size:14px;line-height:1.5"></p>
+ <button class="primary" onclick="saveMacros()">Salva</button>
+ <button class="ghost" onclick="resetMacros()">Usa consigliate 55/25/20</button>
+</div></div>
+
 <div class="sheet" id="askSheet"><div class="backdrop" onclick="sheetBackdrop('askSheet')"></div><div class="panel">
  <h2 id="askTitle"></h2>
  <p id="askText" style="color:#c7c7cc;font-size:16px;line-height:1.5;margin:0"></p>
  <input id="askInput" style="margin-top:14px" onkeydown="if(event.key==='Enter')askOkClick()">
  <button class="primary" id="askOk" onclick="askOkClick()">Conferma</button>
- <button class="ghost" onclick="askCancelClick()">Annulla</button>
+ <button class="ghost" id="askAlt" style="display:none" onclick="askAltClick()"></button>
+ <button class="ghost" id="askCancel" onclick="askCancelClick()">Annulla</button>
 </div></div>
 
 <div class="sheet" id="welcomeSheet"><div class="backdrop" onclick="sheetBackdrop('welcomeSheet')"></div><div class="panel">
@@ -366,6 +386,8 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <label>Obiettivo calorie (kcal al giorno)</label>
  <div class="presets" id="goalPresets"></div>
  <input id="goalInput" type="number" inputmode="numeric" placeholder="Es. 2100" style="text-align:center;font-size:22px">
+ <label>Peso corporeo (kg)</label>
+ <input id="onbWeight" type="number" inputmode="decimal" placeholder="Es. 80" style="text-align:center;font-size:22px">
  <label>Obiettivo passi giornaliero</label>
  <input id="onbSteps" type="number" inputmode="numeric" value="6000" style="text-align:center;font-size:22px">
  <button class="ghost" onclick="requestAllPermissions()">Concedi accessi fotocamera e passi</button>
@@ -376,6 +398,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
  <div class="topbar"><button class="back" onpointerdown="aiCancelPointer(event)" onclick="cancelAi()">‹</button><h1 id="aiTitle"></h1></div>
  <div class="sect" style="font-size:16px;color:#c7c7cc;font-weight:500;margin-top:0">Alimenti riconosciuti nella foto: controlla grammi e abbinamenti</div>
  <div id="aiList"></div>
+ <button class="widepill" onclick="aiAddMissing()">Aggiungi alimento mancante <span style="float:right">+</span></button>
  <div id="aiTotal" style="text-align:right;font-size:18px;font-weight:600;margin:6px 4px 20px"></div>
 </div>
 <div class="bottombar" id="aiBar"><button id="aiCancelBtn" onpointerdown="aiCancelPointer(event)" onclick="cancelAi()">Annulla</button><button onclick="saveAi()">Salva tutto</button></div>
@@ -407,6 +430,7 @@ const MEAL_ICONS={
  spuntino_serale:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.8 11.6A7.4 7.4 0 1 1 6.7 2.5a6 6 0 1 0 9.1 9.1z"/>'+APPLE+'</svg>'};
 let date=new Date(), entries=[], goal=2000, displayName="Fabrizio", currentMeal="pranzo", currentFood=null, timer=null;
 let found=[], mine=[], freq=[], pastiList=[], chip="recenti";
+let bodyWeight=0, macroGoal=null, editingEntryId=null, yesterdayItems=[];
 let qty=100, unit="g", servingG=100;
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -423,15 +447,21 @@ function parseGoal(t){t=String(t).trim();
 
 /* ---------- toast e finestre di richiesta ---------- */
 let toastTimer=null;
-function toast(text,ms){const el=$("toast");el.textContent=text;el.classList.add("on");
+function toast(text,ms,actionLabel,actionFn){const el=$("toast");el.textContent=text;
+ if(actionLabel&&actionFn){const b=document.createElement("button");b.textContent=actionLabel;
+  b.onclick=()=>{el.classList.remove("on");actionFn()};el.appendChild(b)}
+ el.classList.add("on");
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("on"),ms||2200)}
 let askState=null;
 function askConfirm(text,opts){opts=opts||{};return new Promise(resolve=>{
- askState={resolve,kind:"confirm",settled:false};
+ askState={resolve,kind:opts.altLabel?"choice":"confirm",settled:false,altValue:opts.altValue};
  $("askTitle").textContent=opts.title||"Conferma";
  $("askText").textContent=text;$("askText").style.display="block";
  $("askInput").style.display="none";
  $("askOk").textContent=opts.okLabel||"Conferma";
+ const alt=$("askAlt");alt.style.display=opts.altLabel?"block":"none";
+ if(opts.altLabel)alt.textContent=opts.altLabel;
+ $("askCancel").textContent=opts.cancelLabel||"Annulla";
  openSheet("askSheet");})}
 function askText(title,initial,opts){opts=opts||{};return new Promise(resolve=>{
  askState={resolve,kind:"text",settled:false};
@@ -441,6 +471,7 @@ function askText(title,initial,opts){opts=opts||{};return new Promise(resolve=>{
  inp.type=opts.inputType||"text";inp.inputMode=opts.inputMode||"";
  inp.value=initial??"";
  $("askOk").textContent=opts.okLabel||"Salva";
+ $("askAlt").style.display="none";$("askCancel").textContent="Annulla";
  openSheet("askSheet");
  setTimeout(()=>{if(topNav()==="askSheet"){inp.focus();
    if(opts.noSelect){const n=inp.value.length;try{inp.setSelectionRange(n,n)}catch(e){}}
@@ -448,11 +479,13 @@ function askText(title,initial,opts){opts=opts||{};return new Promise(resolve=>{
 function settleAsk(value){if(askState&&!askState.settled){askState.settled=true;askState.resolve(value)}}
 function askOkClick(){if(!askState)return;
  settleAsk(askState.kind==="text"?$("askInput").value:true);goBack()}
+function askAltClick(){if(!askState)return;
+ settleAsk(askState.altValue);goBack()}
 function askCancelClick(){if(!askState)return;
- settleAsk(askState.kind==="text"?null:false);goBack()}
+ settleAsk(askState.kind==="confirm"?false:null);goBack()}
 
 /* ---------- navigazione: un solo array nav ---------- */
-const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet","photoSheet","loadingSheet"];
+const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","menuSheet","photoSheet","loadingSheet","macroSheet"];
 let nav=["home"], exitArmed=false, exitTimer=null;
 let curScreen="home";const scrollPos={};
 const topNav=()=>nav[nav.length-1];
@@ -489,7 +522,7 @@ function menuGo(name){if(topNav()==="menuSheet")hideSheetEl("menuSheet"); /* men
  openScreen(name)}
 function refreshMenu(){}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
- settleAsk(askState.kind==="text"?null:false);
+ settleAsk(askState.kind==="confirm"?false:null);
  if(id==="loadingSheet")aiBusy=false}
 function sheetBackdrop(id){if(id==="welcomeSheet"||id==="loadingSheet")return;
  if(topNav()===id)goBack()}
@@ -541,9 +574,11 @@ async function loadDiary(){
   date.toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"}).replace(/\./g,"");
  const d=await api("/api/diary?date="+iso(date));entries=d.entries;goal=d.goal;
  try{const n=await api("/api/name");if(n.name){displayName=n.name;$("greetName").textContent=n.name}}catch(e){}
+ try{const st=await api("/api/settings");bodyWeight=+st.weight||0;
+  macroGoal=(st.macroP>0&&st.macroC>0&&st.macroF>0)?{p:+st.macroP,c:+st.macroC,f:+st.macroF}:null}catch(e){}
  if(goal===null){goal=2000;try{const o=await api("/api/onboarding");
    if(!o.done){$("onbName").value=o.name||"";$("onbSteps").value=o.stepsGoal||6000;
-    if(o.goal)$("goalInput").value=o.goal;openSheet("welcomeSheet")}}catch(e){openSheet("welcomeSheet")}}
+    if(o.goal)$("goalInput").value=o.goal;if(o.weight)$("onbWeight").value=o.weight;openSheet("welcomeSheet")}}catch(e){openSheet("welcomeSheet")}}
  render();loadSteps()}
 
 let stepsGoal=6000;
@@ -553,7 +588,8 @@ async function loadSteps(){
   const st=r.steps||0;
   countUp($("stepsNum"),st);
   $("stepsKm").textContent=(st*0.00075).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+" km";
-  $("stepsKcal").textContent=fmt(st*0.04)+" kcal";
+  const w=bodyWeight>0?bodyWeight:(+r.weight||80);if(+r.weight)bodyWeight=+r.weight;
+  $("stepsKcal").textContent=fmt(st*w*0.0005)+" kcal";
   $("stepsFill").style.transform="scaleX("+Math.min(1,stepsGoal?st/stepsGoal:0)+")";
   $("stepsGoalV").textContent=fmt(stepsGoal);
   $("stepsPerm").style.display=r.permission?"none":"block";
@@ -594,9 +630,12 @@ function render(){
  requestAnimationFrame(()=>{$("kfill").style.transform="scaleX("+Math.min(1,kcal/max)+")";
   $("ktarget").style.left=(goal/max*100)+"%";});
  $("cv").textContent=fmt1(c);$("fv").textContent=fmt1(f);$("pv").textContent=fmt1(p);
- $("ct").textContent="/"+fmt(goal*.55/4)+" g";
- $("ft").textContent="/"+fmt(goal*.25/9)+" g";
- $("pt").textContent="/"+fmt(goal*.20/4)+" g";
+ const mg=macroGoal||{c:goal*.55/4,f:goal*.25/9,p:goal*.20/4};
+ $("ct").textContent="/"+fmt(mg.c)+" g";
+ $("ft").textContent="/"+fmt(mg.f)+" g";
+ $("pt").textContent="/"+fmt(mg.p)+" g";
+ $("recbar").innerHTML=segHTML(mg.c,mg.f,mg.p);
+ $("recpcts").innerHTML=pctHTML(mg.c,mg.f,mg.p);
  $("effbar").innerHTML=segHTML(c,f,p);
  $("effpcts").innerHTML=pctHTML(c,f,p);
  $("meals").innerHTML='<div class="card mealscard"><h2>Registra pasto</h2>'
@@ -618,7 +657,66 @@ function render(){
   +"</div>";
  if(topNav()==="meal")renderMeal();
 }
-async function delEntry(id){await api("/api/diary?id="+id,{method:"DELETE"});loadDiary()}
+async function delEntry(id){const e=entries.find(x=>x.id===id);
+ await api("/api/diary?id="+id,{method:"DELETE"});await loadDiary();
+ if(e)toast("Voce eliminata",5000,"Annulla",async()=>{
+  await api("/api/diary",{method:"POST",body:JSON.stringify({date:e.date||iso(date),meal:e.meal,
+   name:e.name,brand:e.brand||"",grams:+e.grams||0,kcal:+e.kcal||0,protein:+e.protein||0,
+   carbs:+e.carbs||0,fat:+e.fat||0,source:e.source||""})});loadDiary()})}
+function editEntryGrams(id){const e=entries.find(x=>x.id===id);if(!e||!(+e.grams>0))return;
+ editingEntryId=id;pickFood({name:e.name,brand:e.brand,kcal_100g:e.kcal*100/e.grams,
+  protein_100g:e.protein*100/e.grams,carbs_100g:e.carbs*100/e.grams,fat_100g:e.fat*100/e.grams,
+  serving_g:e.grams,source:e.source},+e.grams)}
+async function refreshCopyYesterday(){
+ const y=new Date(date);y.setDate(y.getDate()-1);
+ try{const d=await api("/api/diary?date="+iso(y));
+  yesterdayItems=(d.entries||[]).filter(e=>e.meal===currentMeal)}catch(e){yesterdayItems=[]}
+ const b=$("copyYesterdayBtn");if(!b)return;
+ if(yesterdayItems.length){const tot=yesterdayItems.reduce((s,e)=>s+(+e.kcal||0),0);
+  b.textContent="Copia da ieri ("+fmt(tot)+" kcal)";b.style.display="block"}
+ else b.style.display="none"}
+async function copyYesterday(){
+ if(!yesterdayItems.length)return;
+ const existing=entries.filter(e=>e.meal===currentMeal);
+ let replace=false;
+ if(existing.length){
+  const choice=await askConfirm("Questo pasto ha già "+existing.length+" voci. Vuoi aggiungere quelle di ieri o sostituirle?",
+   {title:"Copia da ieri",okLabel:"Aggiungi",altLabel:"Sostituisci",altValue:"replace",cancelLabel:"Chiudi"});
+  if(choice===null)return; /* chiuso senza scegliere: non toccare nulla */
+  replace=choice==="replace"}
+ if(replace)for(const e of existing)await api("/api/diary?id="+e.id,{method:"DELETE"});
+ for(const e of yesterdayItems)
+  await api("/api/diary",{method:"POST",body:JSON.stringify({date:iso(date),meal:currentMeal,
+   name:e.name,brand:e.brand||"",grams:+e.grams||0,kcal:+e.kcal||0,protein:+e.protein||0,
+   carbs:+e.carbs||0,fat:+e.fat||0,source:e.source||""})});
+ toast("Pasto copiato da ieri");loadDiary()}
+async function editWeight(){
+ try{const st=await api("/api/settings");if(+st.weight)bodyWeight=+st.weight}catch(e){}
+ const t=await askText("Peso corporeo (kg)",bodyWeight||"",{inputType:"number",inputMode:"decimal",noSelect:true});
+ if(t===null)return;
+ const w=parseFloat(String(t).replace(",","."));
+ if(!(w>=30&&w<=300)){toast("Inserisci un peso valido (30-300 kg)");return}
+ await api("/api/settings",{method:"POST",body:JSON.stringify({weight:w})});
+ bodyWeight=w;toast("Peso salvato");loadSteps()}
+function macroDefaults(){return{p:Math.round(goal*.20/4),c:Math.round(goal*.55/4),f:Math.round(goal*.25/9)}}
+async function editMacros(){
+ try{const st=await api("/api/settings");
+  macroGoal=(st.macroP>0&&st.macroC>0&&st.macroF>0)?{p:+st.macroP,c:+st.macroC,f:+st.macroF}:null}catch(e){}
+ const m=macroGoal||macroDefaults();
+ $("macroP").value=m.p;$("macroC").value=m.c;$("macroF").value=m.f;
+ updateMacroHint();openSheet("macroSheet")}
+function updateMacroHint(){
+ const p=parseFloat($("macroP").value)||0,c=parseFloat($("macroC").value)||0,f=parseFloat($("macroF").value)||0;
+ $("macroHint").textContent="Totale macro: "+fmt(p*4+c*4+f*9)+" kcal su obiettivo "+fmt(goal)+" kcal."}
+document.addEventListener("input",e=>{if(["macroP","macroC","macroF"].includes(e.target.id))updateMacroHint()});
+async function saveMacros(){
+ const p=parseFloat($("macroP").value),c=parseFloat($("macroC").value),f=parseFloat($("macroF").value);
+ if(!(p>0&&p<=500&&c>0&&c<=1000&&f>0&&f<=500)){toast("Inserisci valori macro validi");return}
+ await api("/api/settings",{method:"POST",body:JSON.stringify({macroP:p,macroC:c,macroF:f})});
+ macroGoal={p,c,f};goBack();toast("Obiettivo macro salvato");render()}
+async function resetMacros(){
+ await api("/api/settings",{method:"POST",body:JSON.stringify({macroP:0,macroC:0,macroF:0})});
+ macroGoal=null;goBack();toast("Macro consigliate ripristinate");render()}
 async function editGoal(){const t=await askText("Obiettivo giornaliero (kcal)",goal,{inputType:"number",inputMode:"numeric",noSelect:true});
  if(t===null)return;
  const g=parseGoal(t);if(!g){toast("Inserisci un obiettivo valido (800–6000 kcal)");return}
@@ -640,12 +738,14 @@ async function requestAllPermissions(){
 async function saveFirstGoal(){const g=parseGoal($("goalInput").value);
  const name=$("onbName").value.trim();
  const steps=parseInt(String($("onbSteps").value).replace(/\D/g,""),10);
+ const weight=parseFloat(String($("onbWeight").value).replace(",","."));
  if(!name||name.length>40){toast("Inserisci il nome visualizzato");return}
  if(!g){toast("Inserisci un obiettivo valido (800–6000 kcal)");return}
  if(!steps||steps<100||steps>100000){toast("Inserisci un obiettivo passi valido");return}
+ if(!(weight>=30&&weight<=300)){toast("Inserisci un peso valido (30-300 kg)");return}
  await requestAllPermissions();
- await api("/api/onboarding",{method:"POST",body:JSON.stringify({name,goal:g,stepsGoal:steps})});
- displayName=name;$("greetName").textContent=name;stepsGoal=steps;
+ await api("/api/onboarding",{method:"POST",body:JSON.stringify({name,goal:g,stepsGoal:steps,weight})});
+ displayName=name;$("greetName").textContent=name;stepsGoal=steps;bodyWeight=weight;
  if(topNav()==="welcomeSheet"){nav.pop();hideSheetEl("welcomeSheet")}
  loadDiary()}
 
@@ -665,12 +765,13 @@ function renderMeal(){
  $("mealBar").innerHTML=segHTML(mc,mf,mp);
  $("mealPcts").innerHTML=pctHTML(mc,mf,mp);
  $("mealFoods").innerHTML=
-  list.map(e=>`<div class="foodrow"><div class="fi"><b>${esc(e.name)}${e.brand?" ("+esc(e.brand)+")":""}</b>
+  list.map(e=>`<div class="foodrow"><div class="fi" onclick="editEntryGrams(${e.id})" style="cursor:pointer"><b>${esc(e.name)}${e.brand?" ("+esc(e.brand)+")":""}</b>
    <small>${fmt(e.kcal)} kcal, ${fmt(e.grams)} g</small></div>
    <div class="pm"><button onclick="delEntry(${e.id})">−</button>
    <button onclick="openSearch('${currentMeal}')">+</button></div></div>`).join("")
   +`<button class="addrow" onclick="openSearch('${currentMeal}')">Aggiungi alimenti <span>+</span></button>
     <button class="addrow" onclick="addCalories()">Aggiungi calorie <span>+</span></button>`;
+ refreshCopyYesterday();
 }
 async function addCalories(){const t=await askText("Calorie da aggiungere","",{inputType:"number",inputMode:"decimal"});
  if(t===null)return;
@@ -683,7 +784,7 @@ async function addCalories(){const t=await askText("Calorie da aggiungere","",{i
 /* ---------- ricerca e filtri ---------- */
 const CHIP_ROWS=[[["frequenti","Aggiunti di frequente"],["pasti","Pasti personali"]],
  [["recenti","Aggiunte di recente"],["personali","Alimenti personali"]]];
-function openSearch(meal){currentMeal=meal;
+function openSearch(meal){editingEntryId=null;currentMeal=meal;
  $("searchTitle").textContent=mealLabel(meal);
  $("q").value="";chip="recenti";renderChips();renderSearchHome();
  openScreen("search")}
@@ -816,9 +917,9 @@ function updatePortion(){const r=currentFood;if(!r)return;
 async function saveEntry(){const r=currentFood,g=grams(),k=g/100;
  if(g<=0||g>10000){toast("Inserisci una quantità valida");return}
  await api("/api/diary",{method:"POST",body:JSON.stringify({
-  date:iso(date),meal:currentMeal,name:r.name,brand:r.brand,grams:g,
+  id:editingEntryId,date:iso(date),meal:currentMeal,name:r.name,brand:r.brand,grams:g,
   kcal:r.kcal_100g*k,protein:r.protein_100g*k,carbs:r.carbs_100g*k,fat:r.fat_100g*k,source:r.source})});
- popTo("meal");loadDiary()}
+ editingEntryId=null;popTo("meal");loadDiary()}
 
 /* ---------- alimenti personali ---------- */
 async function loadPersonal(){mine=await api("/api/personal");
@@ -999,9 +1100,11 @@ async function onPhotoResult(json){
  aiItems=[];
  for(const it of asArray(r.items)){
   let food=null;
+  let alts=[];
   try{const res=await api("/api/search?q="+encodeURIComponent(it.nome));
-   if(res.length)food=normalizeFood(res[0])}catch(e){}
-  aiItems.push({detected:it.nome,grams:+it.grammi||100,food})}
+   alts=res.slice(0,4).map(normalizeFood);
+   if(alts.length)food=alts[0]}catch(e){}
+  aiItems.push({detected:it.nome,grams:+it.grammi||100,food,alts})}
  aiBusy=false;closeLoading();
  aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi();openScreen("ai")}
 function aiKcal(it){return it.food?it.food.kcal_100g*it.grams/100:0}
@@ -1027,6 +1130,8 @@ function renderAi(){
     <span style="flex:1;text-align:right;font-size:16px" id="aiKcal${i}">${it.food?fmt(aiKcal(it))+" kcal":"—"}</span>
     <button class="chip" style="padding:10px 16px" onclick="aiToggleSearch(${i})">${it.food?"Cambia":"Cerca"}</button>
    </div>
+   ${(it.alts&&it.alts.length>1)?`<div class="aialt">${it.alts.slice(1,4).map((a,j)=>
+     `<button onclick="aiPickAlt(${i},${j+1})">${esc(a.name)}${a.brand?" ("+esc(a.brand)+")":""} · ${fmt(a.kcal_100g)} kcal/100g</button>`).join("")}</div>`:""}
    ${aiSearchIdx===i?`<div style="margin-top:12px">
      <input id="aiQ" placeholder="Cerca alimento" value="${esc(it.detected)}"
       style="width:100%;border:0;border-radius:14px;color:#fff;font-size:16px;padding:13px" oninput="aiDebounce(${i})">
@@ -1061,8 +1166,15 @@ async function aiDoSearch(i){
    <div class="ri"><b>${esc(r.name)}</b>${r.source==="personal"?'<span class="badge">MIO</span>':""}
    <small>${esc(r.brand)} · ${fmt(r.kcal_100g*serv/100)} kcal / ${fmt(serv)} g</small></div></div>`}).join("")
   :'<div class="empty">Nessun risultato</div>'}
+function aiPickAlt(i,j){const a=aiItems[i].alts&&aiItems[i].alts[j];if(!a)return;
+ aiItems[i].food=a;aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi()}
+function aiAddMissing(){
+ aiItems.push({detected:"Alimento mancante",grams:100,food:null,alts:[]});
+ const i=aiItems.length-1;aiSearchIdx=i;aiEditMode=true;renderAi();
+ const q=$("aiQ");if(q){q.value="";q.focus()}}
 function aiPick(i,j){
  aiItems[i].food=normalizeFood(aiResults[j]);
+ if(aiItems[i].detected==="Alimento mancante")aiItems[i].detected=aiItems[i].food.name;
  aiSearchIdx=-1;aiEditMode=false;aiFocus=false;renderAi()}
 function closeAiEditing(){
  clearTimeout(aiTimer);const wasSearch=aiSearchIdx>=0;

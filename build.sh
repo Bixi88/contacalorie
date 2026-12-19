@@ -8,8 +8,8 @@ BT=$SDK/build-tools/34.0.0
 AJAR=$SDK/platforms/android-34/android.jar
 cd "$(dirname "$0")"
 # Chiave Groq dal Secret GitHub GROQ_API_KEY: asset generato, mai nel repo
-# (.gitignore). Senza env (build locale) il file resta vuoto e in app si puo'
-# inserire la chiave a mano dal menu.
+# (.gitignore). Senza env (build locale) il file resta vuoto: la chiave si
+# cambia solo dal Secret GitHub, non dall'app.
 if [ -n "${GROQ_API_KEY:-}" ]; then
   printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" > assets/groq.properties
 else
