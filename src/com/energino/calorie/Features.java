@@ -209,6 +209,8 @@ public class Features {
 
     // ---------- scanner codice a barre ----------
     static FrameLayout scannerRoot;
+    static LinearLayout scanHeader;
+    static int statusBarPx = 0;
     static TextureView texture;
     static TorchButton torchBtn;
     static EditText manualCode;
@@ -237,6 +239,17 @@ public class Features {
 
     static int dp(MainActivity a, int v) {
         return Math.round(v * a.getResources().getDisplayMetrics().density);
+    }
+
+    // Barra di stato trasparente: l'header scanner scende della sua
+    // altezza, cosi' X/titolo/torcia non finiscono sotto l'orologio.
+    static void setStatusBarPx(MainActivity a, int px) {
+        statusBarPx = px;
+        if (scanHeader != null && scanHeader.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) scanHeader.getLayoutParams();
+            lp.topMargin = px + dp(a, 28);
+            scanHeader.setLayoutParams(lp);
+        }
     }
 
     // Icona torcia disegnata: spenta = bianca su cerchio scuro,
@@ -337,7 +350,7 @@ public class Features {
         // stessa altezza e stesso centro verticale. Il titolo ha
         // solo lo spazio tra i due pulsanti (ellissi se serve),
         // cosi' non finisce mai sotto il cerchio della torcia.
-        LinearLayout scanHeader = new LinearLayout(a);
+        scanHeader = new LinearLayout(a);
         scanHeader.setOrientation(LinearLayout.HORIZONTAL);
         scanHeader.setGravity(Gravity.CENTER_VERTICAL);
         scanHeader.setPadding(dp(a, 8), 0, dp(a, 8), 0);
@@ -361,7 +374,7 @@ public class Features {
 
         FrameLayout.LayoutParams hp2 = new FrameLayout.LayoutParams(-1, dp(a, 64));
         hp2.gravity = Gravity.TOP;
-        hp2.topMargin = dp(a, 28);
+        hp2.topMargin = statusBarPx + dp(a, 28);
         scannerRoot.addView(scanHeader, hp2);
 
         scannerHint = new TextView(a);

@@ -1,18 +1,17 @@
 <!DOCTYPE html><html lang="it"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark">
 <title>Energino Calorie</title><style>
+:root{--sat:24px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:#000;color-scheme:dark}
 body{margin:0;background:#000;min-height:100vh;color:#fff;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow-x:hidden}
-.screen{display:none;min-height:100vh;padding:14px 16px 110px;background:#000}
+.screen{display:none;min-height:100vh;padding:calc(14px + var(--sat)) 16px 110px;background:#000}
 input,button,select,textarea{color-scheme:dark;font-family:inherit}
 input{background:#2c2c2e}
 .screen.on{display:block}
-.screen.slideR{animation:slideR .28s cubic-bezier(.25,.8,.3,1);will-change:transform,opacity}
-.screen.slideL{animation:slideL .28s cubic-bezier(.25,.8,.3,1);will-change:transform,opacity}
-@keyframes slideR{from{transform:translateX(60px);opacity:0}to{transform:none;opacity:1}}
-@keyframes slideL{from{transform:translateX(-60px);opacity:0}to{transform:none;opacity:1}}
+.screen.slideR{animation:enterR .32s cubic-bezier(.25,.8,.3,1);will-change:transform}
+.screen.slideL{animation:enterR .32s cubic-bezier(.25,.8,.3,1);will-change:transform}
 .topbar{display:flex;align-items:center;gap:14px;padding:6px 2px 16px}
 .topbar h1{font-size:23px;margin:0;font-weight:700;flex:1}
 .back{font-size:26px;background:none;border:0;color:#fff;padding:2px 6px 2px 0;cursor:pointer}
@@ -209,7 +208,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 .onb-glow{position:absolute;left:50%;top:-10%;width:130vw;height:60vh;margin-left:-65vw;pointer-events:none;
  background:radial-gradient(closest-side,rgba(46,230,107,.20),rgba(46,230,107,0));animation:onbGlow 7s ease-in-out infinite alternate;will-change:transform,opacity}
 @keyframes onbGlow{from{transform:translateY(0) scale(1);opacity:.8}to{transform:translateY(5vh) scale(1.12);opacity:1}}
-.onb-top{position:relative;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;z-index:2}
+.onb-top{position:relative;height:calc(64px + var(--sat));display:flex;align-items:center;justify-content:space-between;padding:var(--sat) 14px 0;z-index:2}
 .onb-back{width:44px;height:44px;border:0;background:none;color:#fff;font-size:32px;line-height:1;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s ease}
 .onb-back.on{opacity:1;pointer-events:auto}
 .onb-sp{width:44px}
@@ -217,7 +216,7 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 .onb-dots i{display:block;width:7px;height:7px;border-radius:99px;background:#3a3a3d;transition:width .4s cubic-bezier(.25,.8,.3,1),background .4s ease}
 .onb-dots i.done{background:#1f8f44}
 .onb-dots i.cur{width:24px;background:#2ee66b}
-.onb-stage{position:absolute;left:0;right:0;top:64px;bottom:0;overflow:hidden;z-index:1}
+.onb-stage{position:absolute;left:0;right:0;top:calc(64px + var(--sat));bottom:0;overflow:hidden;z-index:1}
 .onb-page{position:absolute;inset:0;padding:5vh 26px 24px;visibility:hidden;overflow-y:auto;overflow-x:hidden}
 .onb-page.cur,.onb-page.lvL,.onb-page.lvR{visibility:visible}
 .onb-page.enR{animation:onbEnR .55s cubic-bezier(.25,.8,.3,1) both}
@@ -291,11 +290,24 @@ table.vals tr.big td{font-size:22px;font-weight:700;border-bottom:3px solid #fff
 body{background:#000}
 body:before{content:"";position:fixed;left:50%;top:-18vh;width:135vw;height:62vh;margin-left:-67.5vw;pointer-events:none;z-index:0;
  background:radial-gradient(closest-side,rgba(46,230,107,.17),rgba(46,230,107,0));animation:onbGlow 7s ease-in-out infinite alternate}
-.screen{position:relative;z-index:1;background:transparent;padding:18px 18px 118px}
-.screen.on{animation:moodIn .38s cubic-bezier(.25,.8,.3,1)}
-@keyframes moodIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-.screen.on.slideR{animation:slideR .3s cubic-bezier(.25,.8,.3,1)}
-.screen.on.slideL{animation:slideL .3s cubic-bezier(.25,.8,.3,1)}
+.screen{position:relative;z-index:1;background:transparent;padding:calc(18px + var(--sat)) 18px 118px}
+/* Transizioni schermata: sequenza pulita e opaca, niente sovrapposizioni
+   trasparenti. Avanti: la nuova entra da destra a tutta larghezza sopra
+   la precedente, che resta ferma e visibile sotto finche' non e' coperta.
+   Indietro: quella che esce scorre a destra e rivela cio' che c'e' sotto
+   (schermata precedente o menu gia' in posizione). Sfondo opaco con lo
+   stesso alone verde, cosi' durante lo scorrimento non si vede attraverso. */
+.screen.enterR,.screen.exitR{position:fixed;inset:0;z-index:20;overflow-y:auto;overflow-x:hidden;pointer-events:none;will-change:transform;
+ background:radial-gradient(ellipse 68vw 31vh at 50% 13vh,rgba(46,230,107,.17),rgba(46,230,107,0) 100%),#000}
+.screen.enterR.overSheet,.screen.exitR.overSheet{z-index:60}
+.screen.enterR{animation:enterR .32s cubic-bezier(.25,.8,.3,1) both}
+.screen.exitR{animation:exitR .32s cubic-bezier(.25,.8,.3,1) both;box-shadow:-18px 0 44px rgba(0,0,0,.55)}
+@keyframes enterR{from{transform:translateX(100%)}to{transform:none}}
+@keyframes exitR{from{transform:none}to{transform:translateX(100%)}}
+body.transiting{overflow:hidden}
+body.transiting .screen{pointer-events:none}
+body.transiting .searchbar,body.transiting .bottombar,body.transiting .sheet{pointer-events:none}
+.sheet.noanim .panel,.sheet.noanim .backdrop{transition:none!important}
 #scr-search{transition:filter .28s ease,opacity .28s ease}
 #scr-search.searchblur{filter:blur(7px) brightness(.72);opacity:.82}
 .topbar{padding:8px 2px 20px;gap:10px}
@@ -403,7 +415,7 @@ table.vals td{padding:13px 0}
 .panel input:focus{border-color:var(--green);box-shadow:0 0 0 4px rgba(46,230,107,.13)}
 .panel .primary{background:var(--green);color:#04150a;min-height:56px;font-size:17.5px}
 .panel .ghost,.panel .danger{background:#242527;min-height:54px}
-#menuSheet .panel{background:#111;border-left:1px solid var(--line);border-radius:30px 0 0 30px;padding-top:30px}
+#menuSheet .panel{background:#111;border-left:1px solid var(--line);border-radius:30px 0 0 30px;padding-top:calc(30px + var(--sat))}
 .menurow{background:var(--card);border:1px solid var(--line);height:66px;border-radius:22px;font-size:17px;font-weight:600}
 .menurow .mchev{color:var(--green)}
 .calhead button{width:48px;height:48px;background:#242527;display:flex;align-items:center;justify-content:center;padding-bottom:3px}
@@ -417,7 +429,7 @@ table.vals td{padding:13px 0}
 #toast{background:#242527;border:1px solid #343437;padding:14px 24px}
 .empty{background:var(--card);border:1px dashed #343437;border-radius:24px;padding:30px 18px}
 @media (max-width:380px){.screen{padding-left:14px;padding-right:14px}.card,.listcard,.filtercard,.recentcard{padding:20px}.bignum,.stepsnum{font-size:56px}.mealicon{width:58px;height:58px;flex-basis:58px}.mealicon svg{width:36px;height:36px}.mbox .lab{font-size:13.5px}.mbox .val{font-size:28px}.macrobar{height:26px}.topbar h1,.greet h1,.greet small{font-size:28px}}
-@media (prefers-reduced-motion:reduce){body:before,.screen.on,.screen.on.slideR,.screen.on.slideL{animation:none!important}#scr-search{transition:none}}
+@media (prefers-reduced-motion:reduce){body:before,.screen.enterR,.screen.exitR{animation:none!important}#scr-search{transition:none}}
 @media (prefers-reduced-motion:reduce){.onb *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
 </style></head><body>
 
@@ -791,38 +803,88 @@ const SHEETS=["calSheet","editorSheet","pastoSheet","askSheet","welcomeSheet","m
 let nav=["home"], exitArmed=false, exitTimer=null;
 let curScreen="home";const scrollPos={};
 const topNav=()=>nav[nav.length-1];
-function renderScreen(name,dir){
- if(curScreen&&curScreen!==name)scrollPos[curScreen]=window.scrollY;
- curScreen=name;
- document.querySelectorAll(".screen").forEach(s=>s.classList.remove("on","slideR","slideL"));
- const el=$("scr-"+name);el.classList.add("on","slide"+(dir||"R"));
- $("searchbar").classList.toggle("on",name==="search");if(name!=="search"){$("scr-search").classList.remove("searchblur");if(document.activeElement&&document.activeElement.id==="q")document.activeElement.blur()}
+/* Transizione schermo in corso: finita di colpo se arriva un'altra
+   navigazione, cosi' due animazioni non si sovrappongono mai. */
+let screenTrans=null;
+const reduceMotion=()=>!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+function finishTransition(){if(!screenTrans)return;const t=screenTrans;screenTrans=null;clearTimeout(t.timer);t.done()}
+function armTransition(el,done){
+ let fired=false;
+ const fire=()=>{if(fired)return;fired=true;el.removeEventListener("animationend",h);done()};
+ const h=e=>{if(e.target===el)fire()};
+ el.addEventListener("animationend",h);
+ screenTrans={timer:setTimeout(fire,400),done:fire}}
+function applyBars(name){
+ $("searchbar").classList.toggle("on",name==="search");
  $("portionBar").classList.toggle("on",name==="portion");
- $("aiBar").classList.toggle("on",name==="ai");
+ $("aiBar").classList.toggle("on",name==="ai")}
+function syncScreen(name){
+ if(name!=="search"){$("scr-search").classList.remove("searchblur");
+  if(document.activeElement&&document.activeElement.id==="q")document.activeElement.blur()}
  if(name==="home")updateGreeting();
  if(name==="meal")renderMeal();
  if(name==="editor")loadPersonal();
- if(name==="pasti")loadPastiScreen();
- const y=scrollPos[name]||0;
- requestAnimationFrame(()=>window.scrollTo(0,y));
-}
-function openScreen(name,dir){if(topNav()===name)return;
+ if(name==="pasti")loadPastiScreen()}
+/* Avanti (R): la nuova schermata entra da destra, opaca e a tutta
+   larghezza, sopra la precedente che resta ferma sotto finche' non e'
+   coperta. Indietro (L): la schermata che esce scorre a destra e rivela
+   quella sotto, gia' in posizione. Nessun fade: niente trasparenze
+   incrociate tra menu, home e schermate. opts.overSheet: la schermata
+   scorre sopra un sheet (menu) invece che sotto; opts.after: a fine
+   transizione (es. nascondere il menu ormai coperto). */
+function renderScreen(name,dir,opts){
+ opts=opts||{};finishTransition();
+ const prevName=curScreen,prevEl=prevName?$("scr-"+prevName):null,el=$("scr-"+name);
+ if(prevName&&prevName!==name)scrollPos[prevName]=window.scrollY;
+ curScreen=name;syncScreen(name);
+ const targetY=scrollPos[name]||0;
+ const instant=()=>{document.querySelectorAll(".screen").forEach(x=>x.classList.remove("on","enterR","exitR","overSheet"));
+  el.classList.add("on");applyBars(name);if(opts.after)opts.after();
+  requestAnimationFrame(()=>window.scrollTo(0,targetY))};
+ if(!prevEl||prevName===name||reduceMotion()){instant();return}
+ document.body.classList.add("transiting");
+ if((dir||"R")==="R"){
+  el.classList.add("on","enterR");if(opts.overSheet)el.classList.add("overSheet");
+  el.scrollTop=targetY;
+  armTransition(el,()=>{el.classList.remove("enterR","overSheet");
+   if(prevEl!==el)prevEl.classList.remove("on");
+   document.body.classList.remove("transiting");applyBars(name);
+   if(opts.after)opts.after();window.scrollTo(0,targetY)});
+ }else{
+  el.classList.add("on");window.scrollTo(0,targetY);
+  prevEl.classList.add("exitR");if(opts.overSheet)prevEl.classList.add("overSheet");
+  prevEl.scrollTop=scrollPos[prevName]||0;
+  armTransition(prevEl,()=>{prevEl.classList.remove("on","exitR","overSheet");
+   document.body.classList.remove("transiting");applyBars(name);
+   if(opts.after)opts.after()});
+ }}
+function openScreen(name,dir,opts){if(topNav()===name)return;
  if((dir||"R")==="R")delete scrollPos[name];  /* avanti: dall'alto; indietro: dov'eri */
- nav.push(name);renderScreen(name,dir||"R")}
-function showSheetEl(id){const el=$(id);clearTimeout(el._hideT);
+ nav.push(name);renderScreen(name,dir||"R",opts)}
+function showSheetEl(id){const el=$(id);clearTimeout(el._hideT);el.classList.remove("noanim");
  el.classList.add("show");void el.offsetWidth;
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(el.classList.contains("show"))el.classList.add("open")}))}
-function hideSheetEl(id){const el=$(id);el.classList.remove("open");
+/* Sheet gia' in posizione, senza animazione: serve quando una schermata
+   gli scorre sopra (menu coperto da alimenti/pasti) o gli scorre via
+   rivelandolo (Indietro da alimenti/pasti al menu). */
+function showSheetInstant(id){const el=$(id);clearTimeout(el._hideT);
+ el.classList.add("noanim","show","open");void el.offsetWidth}
+function hideSheetInstant(id){const el=$(id);clearTimeout(el._hideT);
+ el.classList.add("noanim");el.classList.remove("open","show");void el.offsetWidth}
+function hideSheetEl(id){const el=$(id);el.classList.remove("noanim");void el.offsetWidth;
+ el.classList.remove("open");
  const done=()=>{if(!el.classList.contains("open"))el.classList.remove("show")};
  const panel=el.querySelector(".panel");
  panel.addEventListener("transitionend",function h(e){
   if(e.propertyName!=="transform"&&e.propertyName!=="opacity")return;
   panel.removeEventListener("transitionend",h);clearTimeout(el._hideT);done()});
  clearTimeout(el._hideT);el._hideT=setTimeout(done,400)}
-function openSheet(id){if(topNav()===id)return;nav.push(id);if(id==="welcomeSheet"&&typeof onbStart==="function")onbStart();showSheetEl(id)}
+function openSheet(id){if(topNav()===id)return;finishTransition();nav.push(id);if(id==="welcomeSheet"&&typeof onbStart==="function")onbStart();showSheetEl(id)}
 function openMenu(){openSheet("menuSheet")}
-function menuGo(name){if(topNav()==="menuSheet")hideSheetEl("menuSheet"); /* menu resta in nav: Indietro ci ritorna */
- openScreen(name)}
+/* Il menu resta in nav e resta visibile sotto: alimenti/pasti entrano da
+   destra opachi sopra di lui e solo a transizione finita, ormai coperto,
+   il menu si nasconde di colpo. Indietro fa il percorso inverso. */
+function menuGo(name){openScreen(name,"R",{overSheet:true,after:()=>hideSheetInstant("menuSheet")})}
 function refreshMenu(){}
 function onSheetClosed(id){if(id==="askSheet"&&askState)
  settleAsk(askState.kind==="confirm"?false:null);
@@ -830,16 +892,24 @@ function onSheetClosed(id){if(id==="askSheet"&&askState)
 function sheetBackdrop(id){if(id==="welcomeSheet"||id==="loadingSheet")return;
  if(topNav()===id)goBack()}
 function goBack(){
+ finishTransition();
  const top=topNav();
  if(top==="ai"&&typeof aiEditing!=="undefined"&&aiEditing()){closeAiEditing();return true}
  if(SHEETS.includes(top)){
   if(top==="welcomeSheet"){if(typeof ONB!=="undefined"&&ONB.i>0&&!ONB.busy)onbGo(ONB.i-1);return true}
   nav.pop();hideSheetEl(top);onSheetClosed(top);
-  if(SHEETS.includes(topNav())){if(topNav()==="menuSheet")refreshMenu();showSheetEl(topNav())}
+  if(SHEETS.includes(topNav())&&!$(topNav()).classList.contains("open")){
+   if(topNav()==="menuSheet")refreshMenu();showSheetEl(topNav())}
   return true}
  if(nav.length>1){nav.pop();
-  if(SHEETS.includes(topNav())){const under=[...nav].reverse().find(n=>!SHEETS.includes(n))||"home";
-   renderScreen(under,"L");if(topNav()==="menuSheet")refreshMenu();showSheetEl(topNav())}
+  if(SHEETS.includes(topNav())){
+   /* Indietro verso un sheet (menu): lo sheet e' gia' in posizione sotto,
+      la schermata scorre a destra e lo rivela. Niente home che sfuma
+      sotto e niente menu che rientra da destra una seconda volta. */
+   const under=[...nav].reverse().find(n=>!SHEETS.includes(n))||"home";
+   if(topNav()==="menuSheet")refreshMenu();
+   showSheetInstant(topNav());
+   renderScreen(under,"L",{overSheet:true})}
   else renderScreen(topNav(),"L");
   return true}
  /* solo home: doppio Indietro per uscire */
@@ -848,9 +918,10 @@ function goBack(){
  clearTimeout(exitTimer);exitTimer=setTimeout(()=>exitArmed=false,3000);
  return true}
 function popTo(name){
+ finishTransition();
  while(nav.length>1&&topNav()!==name){
   const popped=nav.pop();
-  if(SHEETS.includes(popped)){hideSheetEl(popped);onSheetClosed(popped)}}
+  if(SHEETS.includes(popped)){hideSheetInstant(popped);onSheetClosed(popped)}}
  if(topNav()!==name)nav.push(name);
  renderScreen(name,"L")}
 
@@ -1598,7 +1669,7 @@ function cancelAi(){
  if(aiEditing()){closeAiEditing();return}
  /* eventuali finestre sopra la conferma foto: chiudile, poi esci dalla schermata */
  while(nav.length>1&&SHEETS.includes(topNav())){
-  const sheet=nav.pop();hideSheetEl(sheet);onSheetClosed(sheet)}
+  const sheet=nav.pop();hideSheetInstant(sheet);onSheetClosed(sheet)}
  if(topNav()==="ai")goBack();else popTo("meal")}
 async function saveAi(){
  if(curScreen!=="ai"||aiSaving)return;

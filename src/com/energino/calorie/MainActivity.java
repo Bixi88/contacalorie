@@ -4,8 +4,14 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -20,6 +26,9 @@ import java.util.zip.GZIPInputStream;
 public class MainActivity extends Activity {
     SQLiteDatabase catalog, diary;
     WebView web;
+    // Altezza barra di stato in px: passata alla pagina come --sat, cosi'
+    // l'alone verde sale sotto l'orologio ma saluto e menu restano sotto.
+    int statusBarPx = 0;
     volatile long sensorTotal = -1;
     boolean hasFts = true;
     // Da aumentare ogni volta che cambia il catalogo incluso nell'APK
@@ -69,10 +78,54 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    // Barra di stato trasparente, contenuto disegnato sotto (edge-to-edge):
+    // l'alone verde della pagina continua fino in cima senza stacco nero.
+    // Icone chiare (niente LIGHT_STATUS_BAR): leggibili sul verde scuro.
+    // L'altezza reale arriva dagli insets e va in CSS come --sat, che la
+    // pagina usa come padding superiore: saluto/menu non finiscono sotto
+    // l'orologio. In basso il root si accorcia di nav/tastiera, cosi' le
+    // barre fisse restano sopra la barra di navigazione e la tastiera.
+    void setupEdgeToEdge(View root) {
+        Window win = getWindow();
+        win.setStatusBarColor(Color.TRANSPARENT);
+        win.setNavigationBarColor(Color.BLACK);
+        View decor = win.getDecorView();
+        int vis = decor.getSystemUiVisibility();
+        vis &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        vis &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        if (Build.VERSION.SDK_INT >= 30) {
+            win.setDecorFitsSystemWindows(false);
+            decor.setSystemUiVisibility(vis);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                int top = insets.getInsets(WindowInsets.Type.statusBars()).top;
+                int nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom;
+                int ime = insets.getInsets(WindowInsets.Type.ime()).bottom;
+                statusBarPx = top;
+                Features.setStatusBarPx(this, top);
+                root.setPadding(0, 0, 0, Math.max(nav, ime));
+                injectStatusBarInset();
+                return insets;
+            });
+        } else {
+            decor.setSystemUiVisibility(vis
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+            statusBarPx = id > 0 ? getResources().getDimensionPixelSize(id)
+                                 : Math.round(24 * getResources().getDisplayMetrics().density);
+            Features.setStatusBarPx(this, statusBarPx);
+        }
+    }
+
+    void injectStatusBarInset() {
+        if (web == null || statusBarPx <= 0) return;
+        float dp = statusBarPx / getResources().getDisplayMetrics().density;
+        web.evaluateJavascript(
+            "document.documentElement.style.setProperty('--sat','" + dp + "px')", null);
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(0xFF000000);
-        getWindow().setNavigationBarColor(0xFF000000);
         try { openDbs(); } catch (Exception e) { throw new RuntimeException(e); }
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xFF000000));
         WebView w = new WebView(this);
@@ -81,6 +134,12 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
         // Senza WebChromeClient alert(), confirm() e prompt() non vengono mostrati
         w.setWebChromeClient(new WebChromeClient());
+        w.setFitsSystemWindows(false);
+        w.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                injectStatusBarInset();
+            }
+        });
         w.addJavascriptInterface(new Bridge(), "Bridge");
         web = w;
         try {
@@ -91,7 +150,10 @@ public class MainActivity extends Activity {
                 public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) {}
             }, stepSensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL);
         } catch (Exception ignored) {}
-        setContentView(Features.buildRoot(this, w));
+        View root = Features.buildRoot(this, w);
+        root.setFitsSystemWindows(false);
+        setupEdgeToEdge(root);
+        setContentView(root);
         w.loadUrl("file:///android_asset/app.html");
     }
 
