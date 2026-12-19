@@ -330,7 +330,7 @@ body:before{content:"";position:fixed;left:50%;top:-18vh;width:135vw;height:62vh
 .macrobar{height:30px;gap:3px;overflow:visible;background:transparent;margin:0}
 .macrobar.guide{height:4px;gap:0;opacity:.9;margin-top:11px;border-radius:0;overflow:hidden}
 .macrobar.guide .seg{border-radius:0!important}
-.macrobar .seg{position:relative;display:flex;align-items:center;justify-content:center;border-radius:8px;overflow:visible;transition:width .65s cubic-bezier(.25,.8,.3,1)}
+.macrobar .seg{position:relative;display:flex;align-items:center;justify-content:center;border-radius:8px;overflow:hidden;min-width:0;transition:width .65s cubic-bezier(.25,.8,.3,1)}
 .macrobar .seg:first-child{border-radius:14px 8px 8px 14px}
 .macrobar .seg:last-child{border-radius:8px 14px 14px 8px}
 .macrobar .seg:only-child{border-radius:14px}
@@ -443,10 +443,12 @@ table.vals td{padding:13px 0}
    <div class="mbox"><div class="lab c-carb">Carboidrati</div><div class="val"><span id="cv">0</span><small> g</small></div></div>
    <div class="mbox"><div class="lab c-fat">Grassi</div><div class="val"><span id="fv">0</span><small> g</small></div></div>
   </div>
-  <div class="macrobarlab">Effettivo</div>
-  <div class="segbar macrobar" id="effbar" aria-label="Percentuali macro effettive"></div>
-  <div class="segbar macrobar guide" id="recbar" aria-label="Distribuzione macro consigliata"></div>
-  <div class="macrobarlab rec">Consigliato</div>
+  <div id="macrobars" style="display:none">
+   <div class="macrobarlab">Effettivo</div>
+   <div class="segbar macrobar" id="effbar" aria-label="Percentuali macro effettive"></div>
+   <div class="segbar macrobar guide" id="recbar" aria-label="Distribuzione macro consigliata"></div>
+   <div class="macrobarlab rec">Consigliato</div>
+  </div>
  </div>
  <div class="card" id="stepsCard">
   <div class="stepsrow"><div><div class="stepsnum" id="stepsNum">0</div><div class="stepsunit">passi</div></div>
@@ -925,12 +927,12 @@ function pctHTML(c,f,p){const[a,b,d]=macroPcts(c,f,p);
 function labeledSegHTML(c,f,p){
  const parts=[["pro","Proteine",p*4],["carb","Carboidrati",c*4],["fat","Grassi",f*9]];
  const total=parts.reduce((s,x)=>s+x[2],0);
- if(!(total>0))return`<div class="seg empty" style="width:100%"><span class="segpct">0%</span></div>`;
+ if(!(total>0))return"";
  const raw=parts.map(x=>x[2]/total*100),rounded=raw.map(x=>Math.round(x));
  rounded[raw.indexOf(Math.max(...raw))]+=100-rounded.reduce((s,x)=>s+x,0);
  return parts.map((x,i)=>{
-  const cls=raw[i]<8?" tiny":raw[i]<13?" small":"";
-  return`<div class="seg ${x[0]}" style="width:${raw[i]}%" title="${x[1]} ${rounded[i]}%"><span class="segpct${cls}">${rounded[i]}%</span></div>`}).join("")}
+  const fits=rounded[i]<10?raw[i]>=8:raw[i]>=12;
+  return`<div class="seg ${x[0]}" style="width:${raw[i]}%" title="${x[1]} ${rounded[i]}%">${fits?`<span class="segpct">${rounded[i]}%</span>`:""}</div>`}).join("")}
 function guideSegHTML(c,f,p){
  const parts=[["pro",p*4],["carb",c*4],["fat",f*9]];
  const total=parts.reduce((s,x)=>s+x[1],0);
@@ -948,8 +950,12 @@ function render(){
   $("ktarget").style.left=(goal/max*100)+"%";});
  $("cv").textContent=fmt1(c);$("fv").textContent=fmt1(f);$("pv").textContent=fmt1(p);
  const mg=macroGoal||{c:goal*.55/4,f:goal*.25/9,p:goal*.20/4};
- $("recbar").innerHTML=guideSegHTML(mg.c,mg.f,mg.p);
- $("effbar").innerHTML=labeledSegHTML(c,f,p);
+ const hasMacros=(c*4+f*9+p*4)>0;
+ $("macrobars").style.display=hasMacros?"":"none";
+ if(hasMacros){
+  $("recbar").innerHTML=guideSegHTML(mg.c,mg.f,mg.p);
+  $("effbar").innerHTML=labeledSegHTML(c,f,p);
+ }
  $("meals").innerHTML='<div class="card mealscard"><h2>Registra pasto</h2>'
   +MEALS.map(([key,label,night])=>{
   const list=entries.filter(e=>e.meal===key);
