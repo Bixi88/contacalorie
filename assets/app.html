@@ -311,11 +311,29 @@ body:before{content:"";position:fixed;left:50%;top:-18vh;width:135vw;height:62vh
 .kbar,.stepsbar{height:13px;background:#2a2b2e;margin-top:24px}
 .kfill,.stepsfill{background:linear-gradient(90deg,#27ae60,var(--green))}
 .card h2{font-size:22px;font-weight:750;letter-spacing:-.3px}
-.mbox{background:#101112;border-color:var(--line);border-radius:22px;padding:16px 5px 14px;min-width:0}
-.mbox .lab{font-size:13.5px;font-weight:650;white-space:nowrap}
-.mbox .val{font-size:27px;font-weight:800}
-.mbox .tgt{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.nutrition-card h2{margin-bottom:20px}
+.macroboxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mbox{border-color:transparent;border-radius:23px;padding:19px 4px 17px;min-width:0;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mbox:nth-child(1){background:#332b16}
+.mbox:nth-child(2){background:#2a2140}
+.mbox:nth-child(3){background:#38201e}
+.mbox .lab{font-size:17px;font-weight:750;letter-spacing:-.45px;line-height:1.15;margin-bottom:10px;white-space:nowrap}
+.mbox .val{font-size:32px;font-weight:800;letter-spacing:-.7px;line-height:1}
+.mbox .val small{font-size:15px;font-weight:550;letter-spacing:0}
+.macrobarlab{color:#e8e8ea;font-size:15.5px;font-weight:700;letter-spacing:-.15px;line-height:1;margin:24px 2px 9px}
+.macrobarlab.rec{margin:7px 2px 0;color:#9a9a9e;font-size:13px;font-weight:600}
 .segbar{height:11px;border-radius:99px;overflow:hidden;gap:0}
+.macrobar{height:30px;gap:3px;overflow:visible;background:transparent;margin:0}
+.macrobar.guide{height:4px;gap:0;opacity:.9;margin-top:11px;border-radius:0;overflow:hidden}
+.macrobar.guide .seg{border-radius:0!important}
+.macrobar .seg{position:relative;display:flex;align-items:center;justify-content:center;border-radius:8px;overflow:visible;transition:width .65s cubic-bezier(.25,.8,.3,1)}
+.macrobar .seg:first-child{border-radius:14px 8px 8px 14px}
+.macrobar .seg:last-child{border-radius:8px 14px 14px 8px}
+.macrobar .seg:only-child{border-radius:14px}
+.macrobar .seg.empty{background:#2a2b2e;color:#9a9a9e}
+.segpct{color:#111;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;pointer-events:none}
+.segpct.small{font-size:12.5px;font-weight:700}
+.segpct.tiny{position:relative;z-index:2;background:rgba(0,0,0,.68);color:#fff;border-radius:99px;padding:3px 6px;font-size:11.5px;box-shadow:0 2px 8px rgba(0,0,0,.28)}
 .seg{border-radius:0}.seg:first-child{border-radius:99px 0 0 99px}.seg:last-child{border-radius:0 99px 99px 0}
 .segbar.thin{height:6px;opacity:.75}
 .pcts{height:22px;font-size:14px}
@@ -394,7 +412,7 @@ table.vals td{padding:13px 0}
 #aiTotal{font-size:21px!important;font-weight:800!important}
 #toast{background:#242527;border:1px solid #343437;padding:14px 24px}
 .empty{background:var(--card);border:1px dashed #343437;border-radius:24px;padding:30px 18px}
-@media (max-width:380px){.screen{padding-left:14px;padding-right:14px}.card,.listcard,.filtercard,.recentcard{padding:20px}.bignum,.stepsnum{font-size:56px}.mealicon{width:58px;height:58px;flex-basis:58px}.mealicon svg{width:36px;height:36px}.mbox .lab{font-size:12px}.mbox .val{font-size:24px}.topbar h1,.greet h1,.greet small{font-size:28px}}
+@media (max-width:380px){.screen{padding-left:14px;padding-right:14px}.card,.listcard,.filtercard,.recentcard{padding:20px}.bignum,.stepsnum{font-size:56px}.mealicon{width:58px;height:58px;flex-basis:58px}.mealicon svg{width:36px;height:36px}.mbox .lab{font-size:13.5px}.mbox .val{font-size:28px}.macrobar{height:26px}.topbar h1,.greet h1,.greet small{font-size:28px}}
 @media (prefers-reduced-motion:reduce){body:before,.screen.on{animation:none!important}}
 @media (prefers-reduced-motion:reduce){.onb *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
 </style></head><body>
@@ -415,18 +433,16 @@ table.vals td{padding:13px 0}
   <div class="kbar"><div class="kfill" id="kfill"></div><div class="ktarget" id="ktarget"></div></div>
   <div class="kscale"><span>0</span><span id="kmax"></span></div>
  </div>
- <div class="card"><h2>Info nutrizionali</h2>
+ <div class="card nutrition-card"><h2>Info nutrizionali</h2>
   <div class="macroboxes">
-   <div class="mbox"><div class="lab c-pro">Proteine</div><div class="val"><span id="pv">0</span><small> g</small></div><div class="tgt" id="pt"></div></div>
-   <div class="mbox"><div class="lab c-carb">Carboidrati</div><div class="val"><span id="cv">0</span><small> g</small></div><div class="tgt" id="ct"></div></div>
-   <div class="mbox"><div class="lab c-fat">Grassi</div><div class="val"><span id="fv">0</span><small> g</small></div><div class="tgt" id="ft"></div></div>
+   <div class="mbox"><div class="lab c-pro">Proteine</div><div class="val"><span id="pv">0</span><small> g</small></div></div>
+   <div class="mbox"><div class="lab c-carb">Carboidrati</div><div class="val"><span id="cv">0</span><small> g</small></div></div>
+   <div class="mbox"><div class="lab c-fat">Grassi</div><div class="val"><span id="fv">0</span><small> g</small></div></div>
   </div>
-  <div class="efflab">Effettivo</div>
-  <div class="pcts" id="effpcts"></div>
-  <div class="segbar" id="effbar"></div>
-  <div class="segbar thin" id="recbar"></div>
-  <div class="pcts" id="recpcts"></div>
-  <div class="efflab" style="margin-top:0">Consigliate</div>
+  <div class="macrobarlab">Effettivo</div>
+  <div class="segbar macrobar" id="effbar" aria-label="Percentuali macro effettive"></div>
+  <div class="segbar macrobar guide" id="recbar" aria-label="Distribuzione macro consigliata"></div>
+  <div class="macrobarlab rec">Consigliato</div>
  </div>
  <div class="card" id="stepsCard">
   <div class="stepsrow"><div><div class="stepsnum" id="stepsNum">0</div><div class="stepsunit">passi</div></div>
@@ -901,6 +917,20 @@ function pctHTML(c,f,p){const[a,b,d]=macroPcts(c,f,p);
  return`<span class="c-carb" style="left:${a/2}%">${Math.round(a)}%</span>
  <span class="c-fat" style="left:${a+b/2}%">${Math.round(b)}%</span>
  <span class="c-pro" style="left:${a+b+d/2}%">${Math.round(d)}%</span>`}
+function labeledSegHTML(c,f,p){
+ const parts=[["pro","Proteine",p*4],["carb","Carboidrati",c*4],["fat","Grassi",f*9]];
+ const total=parts.reduce((s,x)=>s+x[2],0);
+ if(!(total>0))return`<div class="seg empty" style="width:100%"><span class="segpct">0%</span></div>`;
+ const raw=parts.map(x=>x[2]/total*100),rounded=raw.map(x=>Math.round(x));
+ rounded[raw.indexOf(Math.max(...raw))]+=100-rounded.reduce((s,x)=>s+x,0);
+ return parts.map((x,i)=>{
+  const cls=raw[i]<8?" tiny":raw[i]<13?" small":"";
+  return`<div class="seg ${x[0]}" style="width:${raw[i]}%" title="${x[1]} ${rounded[i]}%"><span class="segpct${cls}">${rounded[i]}%</span></div>`}).join("")}
+function guideSegHTML(c,f,p){
+ const parts=[["pro",p*4],["carb",c*4],["fat",f*9]];
+ const total=parts.reduce((s,x)=>s+x[1],0);
+ if(!(total>0))return`<div class="seg empty" style="width:100%"></div>`;
+ return parts.map(x=>`<div class="seg ${x[0]}" style="width:${x[1]/total*100}%"></div>`).join("")}
 function render(){
  const tot=k=>entries.reduce((s,e)=>s+(+e[k]||0),0);
  const kcal=tot("kcal"),p=tot("protein"),c=tot("carbs"),f=tot("fat");
@@ -913,13 +943,8 @@ function render(){
   $("ktarget").style.left=(goal/max*100)+"%";});
  $("cv").textContent=fmt1(c);$("fv").textContent=fmt1(f);$("pv").textContent=fmt1(p);
  const mg=macroGoal||{c:goal*.55/4,f:goal*.25/9,p:goal*.20/4};
- $("ct").textContent=fmt(c/mg.c*100)+"% · obiettivo "+fmt(mg.c)+" g";
- $("ft").textContent=fmt(f/mg.f*100)+"% · obiettivo "+fmt(mg.f)+" g";
- $("pt").textContent=fmt(p/mg.p*100)+"% · obiettivo "+fmt(mg.p)+" g";
- $("recbar").innerHTML=segHTML(mg.c,mg.f,mg.p);
- $("recpcts").innerHTML=pctHTML(mg.c,mg.f,mg.p);
- $("effbar").innerHTML=segHTML(c,f,p);
- $("effpcts").innerHTML=pctHTML(c,f,p);
+ $("recbar").innerHTML=guideSegHTML(mg.c,mg.f,mg.p);
+ $("effbar").innerHTML=labeledSegHTML(c,f,p);
  $("meals").innerHTML='<div class="card mealscard"><h2>Registra pasto</h2>'
   +MEALS.map(([key,label,night])=>{
   const list=entries.filter(e=>e.meal===key);
