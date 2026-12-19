@@ -1058,8 +1058,7 @@ function onbPrev(){onbGo(ONB.i-1)}
 function onbBad(msg){toast(msg);const f=ONB.pages[ONB.i].querySelector(".onb-field");
  if(f){f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}}
 function onbPick(field,val,btn){ONB[field]=val;
- btn.parentElement.querySelectorAll(".onb-choice").forEach(b=>b.classList.toggle("sel",b===btn));
- if(field!=="sex")setTimeout(()=>onbNext(),280)}
+ btn.parentElement.querySelectorAll(".onb-choice").forEach(b=>b.classList.toggle("sel",b===btn))}
 function onbAge(){return parseInt(String($("onbAge").value).replace(/\D/g,""),10)}
 function onbWeight(){return parseFloat(String($("onbWeight").value).replace(",","."))}
 function onbHeight(){return parseFloat(String($("onbHeight").value).replace(",","."))}
